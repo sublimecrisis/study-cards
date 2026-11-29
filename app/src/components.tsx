@@ -76,6 +76,12 @@ export function StudyLauncher(props: { base: Omit<Scope, 'filter'>; due: number;
             Practice<small>multiple choice, no schedule</small>
           </span>
         </Link>
+        <Link className="mode" to={`/study/feed?${q}`}>
+          <span className="mode-icon">🔥</span>
+          <span>
+            Scroll<small>endless feed, XP & combos</small>
+          </span>
+        </Link>
         <Link className="mode" to={`/study/browse?${q}`}>
           <span className="mode-icon">☰</span>
           <span>

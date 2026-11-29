@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { addCourse, addSet, db } from '../db'
 import { parseCsv, parsePasted, planImport, runImport, type ImportResult, type ParsedRow, type PlannedSet } from '../importers'
 import { RichText } from '../rich'
+import { exportForHermes, importPack, parsePack, type PackResult } from '../picturePack'
+import { download } from '../util'
 
 const TERM_SEPS = [
   { v: '\t', label: 'Tab (Quizlet default)' },
@@ -20,7 +22,7 @@ const CARD_SEPS = [
 ]
 
 export default function ImportPage() {
-  const [mode, setMode] = useState<'paste' | 'files'>('files')
+  const [mode, setMode] = useState<'paste' | 'files' | 'pictures'>('files')
   return (
     <>
       <h1>Import cards</h1>
@@ -31,8 +33,11 @@ export default function ImportPage() {
         <button className={`chip ${mode === 'paste' ? 'on' : ''}`} onClick={() => setMode('paste')}>
           Paste text (Quizlet, Knowt, notes)
         </button>
+        <button className={`chip ${mode === 'pictures' ? 'on' : ''}`} onClick={() => setMode('pictures')}>
+          🖼 Picture packs (Hermes)
+        </button>
       </div>
-      {mode === 'files' ? <FileImport /> : <PasteImport />}
+      {mode === 'files' ? <FileImport /> : mode === 'paste' ? <PasteImport /> : <PicturePacks />}
     </>
   )
 }
@@ -269,6 +274,66 @@ function PasteImport() {
       <button className="btn primary" disabled={!ready} onClick={go}>
         Import {cards.length} cards
       </button>
+    </>
+  )
+}
+
+/** Hand-off with Hermes: export cards, Hermes finds Wikimedia pictures + captions, import the pack. */
+function PicturePacks() {
+  const [busy, setBusy] = useState<string>('')
+  const [res, setRes] = useState<PackResult | null>(null)
+  const [error, setError] = useState('')
+
+  const exp = async () => {
+    setBusy('Exporting…')
+    try {
+      download('study-cards-for-hermes.json', await exportForHermes(), 'application/json')
+    } finally {
+      setBusy('')
+    }
+  }
+  const imp = async (f: File | undefined) => {
+    if (!f) return
+    setError('')
+    setRes(null)
+    try {
+      const items = parsePack(await f.text())
+      setRes(await importPack(items, (d, t) => setBusy(`Adding pictures… ${d} / ${t}`)))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return (
+    <>
+      <p className="muted">
+        Your Hermes agent on the Mac mini can find real pictures (Wikimedia Commons, free licenses) and write a
+        one-line caption for each card, for the 🔥 Scroll feed and every study mode.
+      </p>
+      <ol className="muted small">
+        <li>Export your cards and tell Hermes (Discord): <i>“make a picture pack for my study cards”</i>.</li>
+        <li>When Hermes says it's done, import <code>study-cards-picture-pack.json</code> here.</li>
+      </ol>
+      <div className="actions">
+        <button className="btn" disabled={!!busy} onClick={exp}>Export cards for Hermes</button>
+        <span className="btn primary file-btn">
+          Import picture pack
+          <input type="file" accept=".json,application/json" disabled={!!busy} onChange={(e) => imp(e.target.files?.[0])} />
+        </span>
+      </div>
+      {busy && <p className="muted">{busy}</p>}
+      {error && <p className="error">{error}</p>}
+      {res && (
+        <p>
+          ✓ Added <b>{res.pictures}</b> pictures and <b>{res.captions}</b> captions.
+          {res.skipped > 0 && <> {res.skipped} cards kept their own picture.</>}
+          {res.failed > 0 && <> {res.failed} pictures couldn't be downloaded (try importing again later).</>}
+          {res.missing > 0 && <> {res.missing} cards no longer exist.</>}
+        </p>
+      )}
+      <p className="muted small">Your own pictures are never replaced. Each added picture shows its author and license in the feed.</p>
     </>
   )
 }

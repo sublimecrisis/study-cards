@@ -19,6 +19,7 @@ import Flashcards from './pages/Flashcards'
 import Quiz from './pages/Quiz'
 import DiagramEditor from './pages/DiagramEditor'
 import PracticeExam from './pages/PracticeExam'
+import Feed from './pages/Feed'
 
 const NAV = [
   { to: '/', label: 'Home', icon: '⌂' },
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/study/flashcards" element={<Flashcards />} />
           <Route path="/study/practice" element={<Practice />} />
           <Route path="/study/browse" element={<Browse />} />
+          <Route path="/study/feed" element={<Feed />} />
           <Route path="/quiz" element={<Quiz />} />
           <Route path="/exam" element={<PracticeExam />} />
           <Route path="/set/:id/diagram" element={<DiagramEditor />} />

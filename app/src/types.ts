@@ -50,6 +50,10 @@ export interface Card extends Base {
   hook?: MemoryHook | null
   /** Word or phrase in the definition to highlight when the answer is shown ('' = none). */
   keyword?: string
+  /** Short, punchy one-liner for the scroll feed (written by Hermes in a picture pack). */
+  feedCaption?: string
+  /** Attribution for a picture that came from a picture pack (Wikimedia Commons licenses need it). */
+  imageCredit?: { author: string; license: string; source: string } | null
 }
 
 export interface MemoryHook {
