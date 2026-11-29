@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { exportBackup, restoreBackup } from '../backup'
+import { enableAppBadge } from '../appBadge'
 import { db } from '../db'
 import { getSettings, saveSettings } from '../stats'
 import { sendCode, setPassword, signInWithPassword, signOut, verifyCode } from '../cloud'
@@ -245,9 +246,31 @@ function StudySettings() {
   )
 }
 
+function IconBadge() {
+  const [msg, setMsg] = useState('')
+  return (
+    <section className="panel">
+      <h2>App icon badge</h2>
+      <p className="muted small">Show the number of cards due as a red badge on the Study Cards icon, like unread messages.</p>
+      <button className="btn" onClick={async () => setMsg(await enableAppBadge())}>
+        Show due count on icon
+      </button>
+      {msg && <p className="small">{msg}</p>}
+    </section>
+  )
+}
+
 function FeedGifs() {
   const s = useLiveQuery(getSettings)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
   if (!s) return null
+  const value = draft ?? s.giphyKey
+  const save = async () => {
+    await saveSettings({ giphyKey: value.trim() })
+    setDraft(null)
+    setSaved(true)
+  }
   return (
     <section className="panel">
       <h2>Scroll feed GIFs</h2>
@@ -257,17 +280,29 @@ function FeedGifs() {
         <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">developers.giphy.com</a> (Create an
         App → API). It syncs to your other devices.
       </p>
-      <label>
-        Giphy API key
+      <div className="row-form">
         <input
           type="text"
+          aria-label="Giphy API key"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Paste your key"
-          defaultValue={s.giphyKey}
-          onBlur={(e) => saveSettings({ giphyKey: e.target.value.trim() })}
+          placeholder="Paste your Giphy key"
+          value={value}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            setSaved(false)
+          }}
+          onBlur={() => draft !== null && void save()}
         />
-      </label>
+        <button className="btn primary" onClick={() => void save()}>
+          Save
+        </button>
+      </div>
+      {saved ? (
+        <p className="small">Saved ✓</p>
+      ) : (
+        s.giphyKey && draft === null && <p className="muted small">Key saved ✓ GIFs are on.</p>
+      )}
     </section>
   )
 }
@@ -310,6 +345,8 @@ export default function SettingsPage() {
       <StudySettings />
 
       <FeedGifs />
+
+      <IconBadge />
 
       <DailyReminder />
 

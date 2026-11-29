@@ -7,10 +7,38 @@ import { startOfDay, statusOf } from '../srs'
 import { studied } from '../stats'
 import type { BlockSummary } from '../focus'
 import { activePairs, loadPairs } from '../confusions'
+import { BADGES, levelOf } from '../feed'
+import { loadStats } from '../feedStats'
 
 const DAY = 86_400_000
 const short = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const pct = (x: number) => `${Math.round(x * 100)}%`
+
+function Badges() {
+  const f = useLiveQuery(loadStats)
+  if (!f) return null
+  const lv = levelOf(f.xp)
+  return (
+    <section className="panel">
+      <h2>Scroll badges</h2>
+      <p className="muted small">
+        Level {lv.level} · {f.xp} XP · best combo {f.bestCombo} · {f.boxes} mystery boxes · {f.drops} Daily Drops
+      </p>
+      <div className="badge-grid">
+        {BADGES.map((b) => {
+          const got = f.badges.includes(b.id)
+          return (
+            <div key={b.id} className={`badge ${got ? 'got' : ''}`} title={b.desc}>
+              <span className="badge-icon">{got ? b.icon : '🔒'}</span>
+              <b>{b.name}</b>
+              <span className="muted small">{b.desc}</span>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
 
 /** Progress over time: study time, upcoming reviews, accuracy by chapter, practice exams. */
 export default function Stats() {
@@ -97,6 +125,7 @@ export default function Stats() {
   return (
     <div className="stats-page">
       <h1>Stats</h1>
+      <Badges />
       <div className="chips">
         <button className={`chip ${courseId === 'all' ? 'on' : ''}`} onClick={() => setCourseId('all')}>
           All courses

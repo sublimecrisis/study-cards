@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applySpin, comboMult, levelOf, nextBatch, animatedEmojiUrl, posterOf, spin, QUIZ_EVERY } from './feed'
+import { applySpin, comboMult, levelOf, nextBatch, animatedEmojiUrl, posterOf, spin, QUIZ_EVERY, openBox, dailyDrop, DROP_SIZE, newBadges, untilMidnight, seeded as seededRnd } from './feed'
 import type { Card } from './types'
 
 const card = (id: string, extra: Partial<Card> = {}): Card => ({
@@ -85,5 +85,28 @@ describe('animated emoji', () => {
     expect(animatedEmojiUrl('🧠')).toBe('https://fonts.gstatic.com/s/e/notoemoji/latest/1f9e0/512.webp')
     expect(animatedEmojiUrl('☁️')).toBe('https://fonts.gstatic.com/s/e/notoemoji/latest/2601_fe0f/512.webp')
     expect(animatedEmojiUrl('😮‍💨')).toBe('https://fonts.gstatic.com/s/e/notoemoji/latest/1f62e_200d_1f4a8/512.webp')
+  })
+})
+
+describe('mystery boxes, daily drop and badges', () => {
+  const cards = Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, setId: 's', position: i, term: `t${i}`, definition: 'd', notes: '', tags: [], starred: 0, needsCheck: 0, termImage: null, defImage: null, createdAt: 0, updatedAt: 0, deleted: 0, dirty: 0 }) as Card)
+  it('boxes always hold something', () => {
+    const r = seededRnd(5)
+    for (let i = 0; i < 200; i++) expect(openBox(r).label).toBeTruthy()
+  })
+  it('the drop is the same for a day and different the next', () => {
+    const a = dailyDrop(cards, '2026-11-29').map((c) => c.id)
+    expect(a).toHaveLength(DROP_SIZE)
+    expect(new Set(a).size).toBe(DROP_SIZE)
+    expect(dailyDrop([...cards].reverse(), '2026-11-29').map((c) => c.id)).toEqual(a)
+    expect(dailyDrop(cards, '2026-11-30').map((c) => c.id)).not.toEqual(a)
+  })
+  it('awards badges once', () => {
+    const p = { xp: 0, bestCombo: 10, streak: 3, boxes: 0, drops: 0, rematches: 0, golden: 0 }
+    expect(newBadges(p, []).map((b) => b.id)).toEqual(['combo5', 'combo10', 'streak3'])
+    expect(newBadges(p, ['combo5', 'combo10', 'streak3'])).toEqual([])
+  })
+  it('counts down to midnight', () => {
+    expect(untilMidnight(new Date(2026, 10, 29, 18, 48))).toBe('5h 12m')
   })
 })

@@ -8,6 +8,8 @@ import { daysUntil } from '../exam'
 import { bedtimeCards, bedtimeDoneToday, isBedtime } from '../bedtime'
 import { startOfDay } from '../srs'
 import { scopeQuery } from '../scope'
+import { loadStats } from '../feedStats'
+import { DROP_SIZE, untilMidnight } from '../feed'
 import type { Card } from '../types'
 
 export default function Home() {
@@ -29,20 +31,22 @@ export default function Home() {
       examSet: (byCourse.get(c.id) ?? []).some((x) => x.tags.includes('essentials')),
     }))
     const active = rows.filter((c) => !c.archived)
-    const [settings, day] = await Promise.all([getSettings(), loadDayStats()])
+    const [settings, day, feed] = await Promise.all([getSettings(), loadDayStats(), loadStats()])
     const due = active.reduce((n, c) => n + c.b.due, 0)
     const unseen = active.reduce((n, c) => n + c.b.new, 0)
     const freshToday = Math.min(unseen, Math.max(0, settings.newPerDay - day.newToday))
     const exams = rows.filter((c) => c.examDate && daysUntil(c.examDate) >= 0).sort((a, b) => a.examDate! - b.examDate!)
     const activeCards = active.flatMap((c) => byCourse.get(c.id) ?? [])
     const tonight = isBedtime() ? bedtimeCards(activeCards, await db.reviews.where('at').above(startOfDay(Date.now())).toArray()).length : 0
-    return { rows, due, freshToday, settings, day, exams, tonight }
+    return { rows, due, freshToday, settings, day, exams, tonight, feed }
   })
   const [name, setName] = useState('')
   const [showArchived, setShowArchived] = useState(false)
 
   if (!data) return null
-  const { rows, due, freshToday, settings, day, exams, tonight } = data
+  const { rows, due, freshToday, settings, day, exams, tonight, feed } = data
+  const atRisk = day.streak > 0 && day.studiedToday === 0 && new Date().getHours() >= 17
+  const dropDone = feed.dropDone >= DROP_SIZE
   const visible = rows.filter((c) => showArchived || !c.archived)
   const archivedCount = rows.filter((c) => c.archived).length
   const goalPct = Math.min(100, (day.studiedToday / settings.dailyGoal) * 100)
@@ -75,6 +79,25 @@ export default function Home() {
           </div>
         )
       })}
+      {rows.length > 0 && atRisk && (
+        <Link to="/study/feed?scope=all" className="streak-risk">
+          🔥 Your {day.streak}-day streak ends at midnight. One card keeps it alive →
+        </Link>
+      )}
+      {rows.length > 0 && (
+        <Link to="/study/feed?scope=all&drop=1" className={`drop-tile ${dropDone ? 'done' : ''}`}>
+          <span className="drop-ring">{dropDone ? '📦' : '⏳'}</span>
+          <span className="drop-text">
+            <b>{dropDone ? 'Daily Drop done' : 'Daily Drop'}</b>
+            <span className="small">
+              {dropDone
+                ? `Next drop in ${untilMidnight()}`
+                : `${DROP_SIZE - feed.dropDone} quiz cards · 2× XP · gone in ${untilMidnight()}`}
+            </span>
+          </span>
+          {!dropDone && <span className="drop-go">Open</span>}
+        </Link>
+      )}
       {rows.length > 0 && (
         <section className="today">
           <div className="today-main">

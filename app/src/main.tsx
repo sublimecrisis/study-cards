@@ -15,6 +15,13 @@ navigator.storage?.persist?.().catch(() => {})
 // Installed iPhone apps can hang on to an old version for a long time. Check for a
 // new version on launch, whenever the app comes back to the screen, and hourly;
 // a found update installs and reloads automatically (registerType: autoUpdate).
+// The due count on the app icon: on launch, when the app comes back, and every 15 min.
+void import('./appBadge').then(({ updateAppBadge }) => {
+  setTimeout(updateAppBadge, 5000)
+  document.addEventListener('visibilitychange', () => void updateAppBadge())
+  setInterval(updateAppBadge, 15 * 60_000)
+})
+
 registerSW({
   immediate: true,
   onRegisteredSW(_url, reg) {

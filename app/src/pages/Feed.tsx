@@ -1,30 +1,50 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { db, updateCard } from '../db'
-import { animatedEmojiUrl, applySpin, comboMult, hash, levelOf, nextBatch, posterOf, spin, XP, type FeedItem, type Spin } from '../feed'
+import { updateCard } from '../db'
+import {
+  animatedEmojiUrl, applySpin, comboMult, dailyDrop, DROP_SIZE, hash, levelOf, newBadges, nextBatch, openBox, posterOf, spin, XP,
+  type FeedItem, type Prize, type Spin,
+} from '../feed'
+import { statusOf } from '../srs'
 import QuestionView from '../QuestionView'
 import { makeQuestion, type Question } from '../quizgen'
 import { CardImage, RichText } from '../rich'
 import { loadCoursePools, loadScope, readScope } from '../scope'
 import { CELEBRATE, giphySearch } from '../giphy'
 import { recordOutcome } from '../srs'
-import { getSettings } from '../stats'
+import { getSettings, loadDayStats } from '../stats'
+import { loadStats, saveStats, today, type FeedStats } from '../feedStats'
 import { twinIndex } from '../twinStore'
 import { oncePerConcept } from '../twins'
 import type { Card } from '../types'
 
-const META_KEY = 'feed-stats'
-interface FeedStats { xp: number; bestCombo: number; day: string; dayXp: number }
-const today = () => new Date().toLocaleDateString('en-CA') // local YYYY-MM-DD
-
-async function loadStats(): Promise<FeedStats> {
-  const v = (await db.meta.get(META_KEY))?.value as FeedStats | undefined
-  const s = v ?? { xp: 0, bestCombo: 0, day: today(), dayXp: 0 }
-  return s.day === today() ? s : { ...s, day: today(), dayXp: 0 }
-}
-const saveStats = (s: FeedStats) => db.meta.put({ key: META_KEY, value: s, updatedAt: Date.now(), dirty: 1 })
-
 const PULL = 80 // px of pull-down at the top that triggers the randomizer
+const REVEAL_MS = 3000 // autoplay: answer shows after this long
+const NEXT_MS = 7000 // autoplay: next item after this long
+
+// Cards you swipe straight past (and already know) show up less: a per-device memory.
+const SKIP_KEY = 'study-cards:feed-skips'
+function loadSkips(): Map<string, number> {
+  try {
+    return new Map(Object.entries(JSON.parse(localStorage.getItem(SKIP_KEY) ?? '{}') as Record<string, number>))
+  } catch {
+    return new Map()
+  }
+}
+function saveSkips(m: Map<string, number>) {
+  try {
+    localStorage.setItem(SKIP_KEY, JSON.stringify(Object.fromEntries([...m].slice(-800))))
+  } catch {
+    /* fine */
+  }
+}
+const readPref = (k: string) => {
+  try {
+    return localStorage.getItem(k) === '1'
+  } catch {
+    return false
+  }
+}
 
 /**
  * Scroll: an endless TikTok-style feed. Reels (term, picture, tap to reveal) are
@@ -34,6 +54,7 @@ const PULL = 80 // px of pull-down at the top that triggers the randomizer
 export default function Feed() {
   const [params] = useSearchParams()
   const scope = readScope(params)
+  const dropMode = params.get('drop') === '1'
   const [all, setAll] = useState<Card[] | null>(null)
   const [label, setLabel] = useState('')
   const [setNames, setSetNames] = useState(new Map<string, string>())
@@ -49,6 +70,12 @@ export default function Feed() {
   const [pull, setPull] = useState(0)
   const [giphyKey, setGiphyKey] = useState('')
   const [celebrate, setCelebrate] = useState<{ url: string; id: number } | null>(null)
+  const [streak, setStreak] = useState(0)
+  const [autoplay, setAutoplay] = useState(() => readPref('study-cards:autoplay'))
+  const [dropLeft, setDropLeft] = useState(0)
+  const skips = useRef(loadSkips())
+  const revealed = useRef(new Set<string>())
+  const shownAt = useRef(Date.now())
   const seq = useRef(0)
   const sinceQuiz = useRef(0)
   const recent = useRef<string[]>([])
@@ -61,7 +88,12 @@ export default function Feed() {
       recent.current = []
       sinceQuiz.current = 0
     }
-    const batch = nextBatch(pool.current, n, { recent: new Set(recent.current), sinceQuiz: sinceQuiz.current, seq: seq.current })
+    const batch = nextBatch(pool.current, n, {
+      recent: new Set(recent.current),
+      sinceQuiz: sinceQuiz.current,
+      seq: seq.current,
+      bias: (c) => skips.current.get(c.id) ?? 1,
+    })
     seq.current += batch.length
     for (const it of batch) {
       sinceQuiz.current = it.kind === 'quiz' ? 0 : sinceQuiz.current + 1
@@ -73,7 +105,9 @@ export default function Feed() {
 
   useEffect(() => {
     ;(async () => {
-      const [{ cards, sets, label }, pools, twins, st, settings] = await Promise.all([loadScope(scope), loadCoursePools(), twinIndex(), loadStats(), getSettings()])
+      const [{ cards, sets, label }, pools, twins, st, settings, day] = await Promise.all([
+        loadScope(scope), loadCoursePools(), twinIndex(), loadStats(), getSettings(), loadDayStats(),
+      ])
       const once = oncePerConcept(cards, twins.group)
       poolOf.current = pools
       pool.current = once
@@ -82,6 +116,21 @@ export default function Feed() {
       setLabel(label)
       setStats(st)
       setGiphyKey(settings.giphyKey)
+      setStreak(day.streak)
+      if (dropMode) {
+        // Daily Drop: today's 10 cards as quizzes, minus the ones already answered today.
+        const byId = new Map(once.map((c) => [c.id, c]))
+        let ids = st.dropIds.filter((id) => byId.has(id))
+        if (!ids.length) {
+          ids = dailyDrop(once, today()).map((c) => c.id)
+          st.dropIds = ids
+          void saveStats(st)
+        }
+        const drop = ids.slice(st.dropDone).map((id) => byId.get(id)!)
+        setDropLeft(drop.length)
+        setItems(drop.map((card, i) => ({ key: `drop-${i}-${card.id}`, kind: 'quiz', card })))
+        return
+      }
       more(12, true)
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,10 +155,10 @@ export default function Feed() {
     boostRef.current = b
     setBoost(b)
   }
-  const gain = useCallback((base: number, why?: string) => {
+  const gain = useCallback((base: number, why?: string, boosted = true) => {
     const b = boostRef.current
-    const mult = b?.mult ?? 1
-    if (b) setBoostBoth(b.left > 1 ? { ...b, left: b.left - 1 } : null)
+    const mult = boosted ? (b?.mult ?? 1) : 1
+    if (b && boosted) setBoostBoth(b.left > 1 ? { ...b, left: b.left - 1 } : null)
     setStats((s) => {
       if (!s) return s
       const before = levelOf(s.xp).level
@@ -144,12 +193,26 @@ export default function Feed() {
   useEffect(() => {
     const it = items[active]
     if (!it) return
+    // Learn from the item just left: swiped past in under 1.5 s without revealing, on a card you
+    // already know → show it less. (Weak cards keep coming; that's the point.)
+    const prev = prevActive.current
+    prevActive.current = active
+    const left = items[prev]
+    if (left && prev !== active && left.kind === 'reel' && Date.now() - shownAt.current < 1500 && !revealed.current.has(left.key)) {
+      const st = statusOf(left.card)
+      if (st === 'familiar' || st === 'mastered') {
+        skips.current.set(left.card.id, Math.max(0.2, (skips.current.get(left.card.id) ?? 1) * 0.5))
+        saveSkips(skips.current)
+      }
+    }
+    shownAt.current = Date.now()
     if (it.kind === 'reel' && !viewed.current.has(it.key)) {
       viewed.current.add(it.key)
       gain(XP.view)
     }
-    if (active >= items.length - 4) more(10)
-  }, [active, items, gain, more])
+    if (!dropMode && active >= items.length - 4) more(10)
+  }, [active, items, gain, more, dropMode])
+  const prevActive = useRef(0)
 
   const scrollTo = (idx: number) => {
     const el = scroller.current
@@ -162,17 +225,38 @@ export default function Feed() {
     const ok = correct && !guessed
     answered.current.set(it.key, ok)
     void recordOutcome(it.card, correct, 'quiz', ms, guessed)
+    if (dropMode) {
+      const leftNow = dropLeft - 1
+      setDropLeft(leftNow)
+      setStats((s) => {
+        if (!s) return s
+        const next = { ...s, dropDone: Math.min(DROP_SIZE, s.dropDone + 1), drops: s.drops + (leftNow === 0 ? 1 : 0) }
+        void saveStats(next)
+        return next
+      })
+      if (leftNow === 0) setTimeout(() => gain(100, '📦 Daily Drop done!', false), 700)
+    }
+    const golden = !!it.golden
     if (ok) {
       const c = combo + 1
       setCombo(c)
-      const m = comboMult(c)
+      const m = comboMult(c) * (golden ? 3 : 1) * (dropMode ? 2 : 1)
       if (giphyKey && m > comboMult(combo)) {
         // A reward GIF when the multiplier steps up (3, 6, 10 in a row).
         void giphySearch(giphyKey, CELEBRATE[Math.floor(Math.random() * CELEBRATE.length)]).then((urls) => {
           if (urls.length) setCelebrate({ url: urls[Math.floor(Math.random() * urls.length)], id: Date.now() })
         })
       }
-      gain(XP.right * m, m > 1 ? `🔥 ${c} combo ×${m}` : '✓ Right')
+      const why = golden ? `🌟 Golden! ×${m}` : it.rematch ? '🥊 Rematch won' : comboMult(c) > 1 ? `🔥 ${c} combo ×${m}` : dropMode ? '⏳ Drop ×2' : '✓ Right'
+      gain(XP.right * m + (it.rematch ? 5 : 0), why)
+      if (golden || it.rematch) {
+        setStats((s) => {
+          if (!s) return s
+          const next = { ...s, golden: s.golden + (golden ? 1 : 0), rematches: s.rematches + (it.rematch ? 1 : 0) }
+          void saveStats(next)
+          return next
+        })
+      }
       setStats((s) => {
         if (!s || c <= s.bestCombo) return s
         const next = { ...s, bestCombo: c }
@@ -183,9 +267,60 @@ export default function Feed() {
       if (combo >= 3) flash(`💔 Combo lost (${combo})`)
       setCombo(0)
       gain(XP.wrong)
+      if (!dropMode && !it.rematch) {
+        // Rematch: the card comes back as a quiz a few items later.
+        const back: FeedItem = { key: `${seq.current++}-rm-${it.card.id}`, kind: 'quiz', card: it.card, rematch: true }
+        const at = idx + 4 + Math.floor(Math.random() * 3)
+        setItems((cur) => [...cur.slice(0, at), back, ...cur.slice(at)])
+      }
     }
     setTimeout(() => scrollTo(idx + 1), 250)
   }
+
+  const onPrize = (idx: number) => (p: Prize) => {
+    setStats((s) => {
+      if (!s) return s
+      const next = { ...s, boxes: s.boxes + 1 }
+      void saveStats(next)
+      return next
+    })
+    if (p.kind === 'xp') gain(p.xp, p.label, false)
+    else {
+      flash(p.label)
+      if (p.kind === 'boost') setBoostBoth({ mult: p.mult, left: p.left })
+      else
+        setItems((cur) => {
+          // Golden: the next quiz after the box.
+          const j = cur.findIndex((x, k) => k > idx && x.kind === 'quiz' && !answered.current.has(x.key))
+          return j < 0 ? cur : cur.map((x, k) => (k === j ? { ...x, golden: true } : x))
+        })
+    }
+  }
+
+  // Badges: check whenever the numbers change.
+  useEffect(() => {
+    if (!stats) return
+    const got = newBadges({ ...stats, streak }, stats.badges)
+    if (!got.length) return
+    const next = { ...stats, badges: [...stats.badges, ...got.map((b) => b.id)] }
+    setStats(next)
+    void saveStats(next)
+    setTimeout(() => flash(`🏅 Badge: ${got[0].icon} ${got[0].name}${got.length > 1 ? ` +${got.length - 1}` : ''}`), 900)
+  }, [stats, streak])
+
+  // Autoplay: reels reveal, then the feed moves on by itself; boxes open themselves; quizzes wait for you.
+  useEffect(() => {
+    try {
+      localStorage.setItem('study-cards:autoplay', autoplay ? '1' : '0')
+    } catch {
+      /* fine */
+    }
+    const it = items[active]
+    if (!autoplay || !it || it.kind === 'quiz') return
+    const t = setTimeout(() => scrollTo(active + 1), it.kind === 'box' ? 4000 : NEXT_MS)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoplay, active, items.length])
 
   // ---- pull down at the top → randomizer ----
   const startY = useRef<number | null>(null)
@@ -233,10 +368,17 @@ export default function Feed() {
           <b>Lv {lv.level}</b>
           <span className="feed-bar"><span style={{ width: `${(lv.into / lv.need) * 100}%` }} /></span>
         </div>
+        <div className="feed-chips">
         <span className="feed-chip" title="XP today">⚡ {stats.dayXp}</span>
+        {streak > 0 && <span className="feed-chip" title="Day streak">📆 {streak}</span>}
+        {dropMode && <span className="feed-chip drop">⏳ {dropLeft} · 2×</span>}
         {combo >= 2 && <span className="feed-chip combo">🔥 {combo}{comboMult(combo) > 1 ? ` ×${comboMult(combo)}` : ''}</span>}
         {boost && <span className="feed-chip boost">{boost.mult}× · {boost.left}</span>}
-        <button className="feed-dice" onClick={runSpin} aria-label="Spin the randomizer">🎲</button>
+        </div>
+        <button className={`feed-dice ${autoplay ? 'on' : ''}`} onClick={() => setAutoplay(!autoplay)} aria-label={autoplay ? 'Stop autoplay' : 'Autoplay'} title="Autoplay">
+          {autoplay ? '⏸' : '▶️'}
+        </button>
+        {!dropMode && <button className="feed-dice" onClick={runSpin} aria-label="Spin the randomizer">🎲</button>}
       </div>
 
       <div className="feed-pull" style={{ height: pull, opacity: pull / PULL }}>
@@ -247,14 +389,37 @@ export default function Feed() {
         {items.map((it, idx) => (
           <section key={it.key} className={`feed-item ${it.kind}`} data-idx={idx}>
             {it.kind === 'reel' ? (
-              <Reel card={it.card} setName={setNames.get(it.card.setId)} giphyKey={giphyKey} onStar={() => updateCard(it.card.id, { starred: it.card.starred ? 0 : 1 })} />
+              <Reel
+                card={it.card}
+                setName={setNames.get(it.card.setId)}
+                giphyKey={giphyKey}
+                playing={autoplay && idx === active}
+                onReveal={() => revealed.current.add(it.key)}
+                onStar={() => updateCard(it.card.id, { starred: it.card.starred ? 0 : 1 })}
+              />
+            ) : it.kind === 'box' ? (
+              <MysteryBox auto={autoplay && idx === active} onOpen={onPrize(idx)} />
             ) : Math.abs(idx - active) <= 0 && poolOf.current ? (
-              <QuizItem card={it.card} pool={poolOf.current(it.card)} done={answered.current.get(it.key)} onAnswer={onAnswer(it, idx)} />
+              <QuizItem card={it.card} pool={poolOf.current(it.card)} golden={it.golden} rematch={it.rematch} done={answered.current.get(it.key)} onAnswer={onAnswer(it, idx)} />
             ) : (
-              <div className="feed-quiz-teaser">🧠 Quiz time{answered.current.has(it.key) ? (answered.current.get(it.key) ? ' · ✓' : ' · ✕') : ''}</div>
+              <div className="feed-quiz-teaser">
+                {it.golden ? '🌟 Golden quiz' : it.rematch ? '🥊 Rematch' : '🧠 Quiz time'}
+                {answered.current.has(it.key) ? (answered.current.get(it.key) ? ' · ✓' : ' · ✕') : ''}
+              </div>
             )}
           </section>
         ))}
+        {dropMode && (
+          <section className="feed-item end" data-idx={items.length}>
+            <div className="feed-end">
+              <div className="feed-end-icon">{dropLeft === 0 ? '📦' : '⏳'}</div>
+              <h2>{dropLeft === 0 ? 'Daily Drop done!' : `${dropLeft} left in today's drop`}</h2>
+              <p className="muted">A new drop lands at midnight.</p>
+              <Link to="/study/feed?scope=all" className="btn primary">Keep scrolling</Link>
+              <Link to="/" className="btn">Home</Link>
+            </div>
+          </section>
+        )}
       </div>
 
       {toast && <div key={toast.id} className="feed-toast">{toast.text}</div>}
@@ -306,8 +471,24 @@ function PosterArt({ card, emoji, gifQuery, gif, giphyKey }: { card: Card; emoji
   )
 }
 
-function Reel({ card, setName, giphyKey, onStar }: { card: Card; setName?: string; giphyKey: string; onStar: () => void }) {
+function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
+  card: Card
+  setName?: string
+  giphyKey: string
+  playing: boolean
+  onReveal: () => void
+  onStar: () => void
+}) {
   const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (shown) onReveal()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown])
+  useEffect(() => {
+    if (!playing) return
+    const t = setTimeout(() => setShown(true), REVEAL_MS)
+    return () => clearTimeout(t)
+  }, [playing])
   const [heart, setHeart] = useState(0)
   const [starred, setStarred] = useState(!!card.starred)
   const lastTap = useRef(0)
@@ -355,16 +536,59 @@ function Reel({ card, setName, giphyKey, onStar }: { card: Card; setName?: strin
         {starred ? '★' : '☆'}
       </button>
       {heart > 0 && <span key={heart} className="reel-heart">★</span>}
+      {playing && <span className="reel-progress" style={{ animationDuration: `${NEXT_MS}ms` }} />}
     </div>
   )
 }
 
-function QuizItem({ card, pool, done, onAnswer }: { card: Card; pool: Card[]; done?: boolean; onAnswer: (correct: boolean, guessed?: boolean, ms?: number) => void }) {
+function MysteryBox({ auto, onOpen }: { auto: boolean; onOpen: (p: Prize) => void }) {
+  const [prize, setPrize] = useState<Prize | null>(null)
+  const open = () => {
+    if (prize) return
+    const p = openBox()
+    setPrize(p)
+    onOpen(p)
+  }
+  useEffect(() => {
+    if (!auto || prize) return
+    const t = setTimeout(open, 1200)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto])
+  return (
+    <button className={`feed-box ${prize ? 'open' : ''}`} onClick={open}>
+      {prize ? (
+        <>
+          <span className="feed-box-burst" aria-hidden />
+          <span className="feed-box-prize">{prize.label}</span>
+          <span className="muted small">Swipe for more</span>
+        </>
+      ) : (
+        <>
+          <span className="feed-box-icon">🎁</span>
+          <b>Mystery box</b>
+          <span className="muted small">Tap to open</span>
+        </>
+      )}
+    </button>
+  )
+}
+
+function QuizItem({ card, pool, golden, rematch, done, onAnswer }: {
+  card: Card
+  pool: Card[]
+  golden?: boolean
+  rematch?: boolean
+  done?: boolean
+  onAnswer: (correct: boolean, guessed?: boolean, ms?: number) => void
+}) {
   const [q] = useState<Question>(() => makeQuestion(card, pool, 'mc', 'both'))
   if (done !== undefined) return <div className="feed-quiz-teaser">{done ? '✓ Nailed it' : '✕ Back on your schedule soon'}</div>
   return (
-    <div className="feed-quiz" onTouchStart={(e) => e.stopPropagation()}>
-      <span className="feed-quiz-tag">🧠 Quiz · counts toward your schedule</span>
+    <div className={`feed-quiz ${golden ? 'golden' : ''}`} onTouchStart={(e) => e.stopPropagation()}>
+      <span className="feed-quiz-tag">
+        {golden ? '🌟 Golden quiz · 3× XP' : rematch ? '🥊 Rematch · you missed this one' : '🧠 Quiz · counts toward your schedule'}
+      </span>
       <QuestionView q={q} onAnswer={onAnswer} />
     </div>
   )
