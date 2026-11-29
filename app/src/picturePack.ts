@@ -69,6 +69,18 @@ export function matcher(cards: Card[]) {
 /** Only fetch pictures from Wikimedia's image server. */
 export const allowedImageUrl = (u: string) => /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)
 
+/** GIFs up to this size are stored as they are, so animations keep moving. */
+export const MAX_GIF_BYTES = 4_000_000
+
+/** Is this a GIF small enough to keep as is (animated)? Larger ones become a still picture. */
+export const keepAsIs = (b: Pick<Blob, 'type' | 'size'>) => b.type === 'image/gif' && b.size <= MAX_GIF_BYTES
+
+async function keepOrShrink(blob: Blob): Promise<Blob> {
+  if (keepAsIs(blob)) return blob
+  // 800px keeps ~4,000 pictures well inside Supabase's free 1 GB of storage.
+  return shrinkImage(new File([blob], 'pic', { type: blob.type }), 800)
+}
+
 export interface PackResult { captions: number; pictures: number; skipped: number; failed: number; missing: number }
 
 /**
@@ -104,9 +116,7 @@ export async function importPack(items: PackItem[], onProgress?: (done: number, 
           const res = await fetch(it.image_url)
           if (!res.ok) throw new Error(String(res.status))
           const blob = await res.blob()
-          // 800px keeps ~4,000 pictures well inside Supabase's free 1 GB of storage.
-          const small = await shrinkImage(new File([blob], 'pic', { type: blob.type }), 800)
-          id = await addImage(small)
+          id = await addImage(await keepOrShrink(blob))
           fetched.set(it.image_url, id)
         }
         await updateCard(card.id, {

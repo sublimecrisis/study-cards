@@ -134,37 +134,44 @@ export const POSTER_PALETTES: [string, string][] = [
   ['#0f766e', '#22d3ee'], ['#b45309', '#ef4444'],
 ]
 
-// First match wins, so specific topics come before broad ones.
-const TOPIC_EMOJI: [RegExp, string][] = [
-  [/\b(phish|spam|social engineer|pretext)/, '🎣'],
-  [/\b(malware|virus|worm|trojan|ransom|rootkit|botnet|keylog)/, '🦠'],
-  [/\b(encrypt|cipher|crypt|hash|certificate|pki|tls|ssl|key pair)/, '🔐'],
-  [/\b(password|authenticat|mfa|credential|login|identity|sso|kerberos)/, '🔑'],
-  [/\b(firewall|ids|ips|waf|perimeter)/, '🧱'],
-  [/\b(network|port|tcp|udp|dns|ip address|router|switch|packet|vlan|subnet)/, '🌐'],
-  [/\b(cloud|saas|iaas|paas|container|kubernetes)/, '☁️'],
-  [/\b(log|siem|monitor|alert|detect)/, '📈'],
-  [/\b(vulnerab|exploit|cve|patch|scan|pentest|penetration)/, '🐛'],
-  [/\b(incident|forensic|breach|attack|threat|adversar)/, '🚨'],
-  [/\b(risk|compliance|policy|regulat|audit|governance|gdpr|hipaa|pci)/, '📋'],
-  [/\b(server|database|sql|code|script|api|software|application)/, '💻'],
-  [/\b(heart|cardio|blood|pulse|aerobic|vo2)/, '❤️'],
-  [/\b(lung|breath|respirat|oxygen)/, '🫁'],
-  [/\b(bone|skelet|joint|spine|vertebra|pelvi)/, '🦴'],
-  [/\b(brain|nerv|neural|neuro|proprioce)/, '🧠'],
-  [/\b(protein|carb|fat|nutri|diet|calori|vitamin|mineral|food|meal|eat)/, '🥗'],
-  [/\b(water|hydrat|fluid)/, '💧'],
-  [/\b(stretch|flexib|mobility|myofascial|foam roll)/, '🧘'],
-  [/\b(balance|stabil|core)/, '⚖️'],
-  [/\b(run|sprint|speed|agility|quickness|plyometric|jump)/, '🏃'],
-  [/\b(muscle|strength|hypertrophy|lift|squat|press|curl|row|resistance|rep|set)/, '💪'],
-  [/\b(posture|kinetic chain|alignment|compensation)/, '🧍'],
-  [/\b(client|coach|trainer|behavio|motivat|goal|communicat)/, '🗣️'],
-  [/\b(business|sales|market|career|liabilit|insurance)/, '💼'],
-  [/\b(assess|test|measure|bmi|body comp)/, '📏'],
+// First match wins, so specific topics come before broad ones. Every emoji here has a
+// Noto animated version; the last field is what to search Giphy for.
+const TOPICS: [RegExp, string, string][] = [
+  [/\b(phish|spam|social engineer|pretext)/, '🎣', 'phishing scam'],
+  [/\b(malware|virus|worm|trojan|ransom|rootkit|botnet|keylog)/, '🦠', 'computer virus'],
+  [/\b(encrypt|cipher|crypt|hash|certificate|pki|tls|ssl|key pair)/, '🔒', 'secret code'],
+  [/\b(password|authenticat|mfa|credential|login|identity|sso|kerberos)/, '🔒', 'password'],
+  [/\b(firewall|ids|ips|waf|perimeter)/, '🔥', 'you shall not pass'],
+  [/\b(network|port|tcp|udp|dns|ip address|router|switch|packet|vlan|subnet)/, '🚦', 'internet network'],
+  [/\b(cloud|saas|iaas|paas|container|kubernetes)/, '☁️', 'cloud computing'],
+  [/\b(log|siem|monitor|alert|detect)/, '📊', 'surveillance monitor'],
+  [/\b(vulnerab|exploit|cve|patch|scan|pentest|penetration)/, '🐛', 'bug fix'],
+  [/\b(incident|forensic|breach|attack|threat|adversar)/, '🚨', 'hacker'],
+  [/\b(risk|compliance|policy|regulat|audit|governance|gdpr|hipaa|pci)/, '🧐', 'paperwork'],
+  [/\b(ai|machine learning|automat|bot)\b/, '🤖', 'robot'],
+  [/\b(server|database|sql|code|script|api|software|application)/, '💻', 'coding'],
+  [/\b(heart|cardio|blood|pulse|aerobic|vo2)/, '🫀', 'cardio workout'],
+  [/\b(lung|breath|respirat|oxygen)/, '😮‍💨', 'deep breath'],
+  [/\b(bone|skelet|joint|spine|vertebra|pelvi)/, '🦴', 'skeleton dance'],
+  [/\b(brain|nerv|neural|neuro|proprioce)/, '🧠', 'brain'],
+  [/\b(protein|carb|fat|nutri|diet|calori|vitamin|mineral|food|meal|eat)/, '🥗', 'healthy food'],
+  [/\b(water|hydrat|fluid)/, '💧', 'drink water'],
+  [/\b(stretch|flexib|mobility|myofascial|foam roll)/, '💃', 'stretching'],
+  [/\b(balance|stabil|core)/, '🦩', 'balance'],
+  [/\b(run|sprint|speed|agility|quickness|plyometric|jump)/, '🚀', 'sprint'],
+  [/\b(muscle|strength|hypertrophy|lift|squat|press|curl|row|resistance|rep|set)/, '💪', 'workout'],
+  [/\b(posture|kinetic chain|alignment|compensation)/, '👀', 'bad posture'],
+  [/\b(client|coach|trainer|behavio|motivat|goal|communicat)/, '🗣️', 'personal trainer'],
+  [/\b(business|sales|market|career|liabilit|insurance)/, '🤝', 'business deal'],
+  [/\b(assess|test|measure|bmi|body comp)/, '📊', 'measuring'],
 ]
+const FALLBACK: [string, string][] = [['✨', 'mind blown'], ['💡', 'idea'], ['📚', 'studying'], ['🎯', 'nailed it'], ['🤯', 'mind blown']]
 
-const hash = (s: string) => {
+/** Google's Noto animated emoji (CC BY 4.0), e.g. https://fonts.gstatic.com/s/e/notoemoji/latest/1f9e0/512.webp */
+export const animatedEmojiUrl = (emoji: string) =>
+  `https://fonts.gstatic.com/s/e/notoemoji/latest/${[...emoji].map((ch) => ch.codePointAt(0)!.toString(16)).join('_')}/512.webp`
+
+export const hash = (s: string) => {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
   return h >>> 0
@@ -174,6 +181,8 @@ const hash = (s: string) => {
 export function posterOf(c: Pick<Card, 'term' | 'definition' | 'setId'>, setName = '') {
   const [from, to] = POSTER_PALETTES[hash(c.setId) % POSTER_PALETTES.length]
   const text = `${c.term} ${c.definition} ${setName}`.toLowerCase()
-  const emoji = TOPIC_EMOJI.find(([re]) => re.test(text))?.[1] ?? ['✨', '💡', '📚', '🎯'][hash(c.term) % 4]
-  return { from, to, emoji, angle: 120 + (hash(c.term) % 90) }
+  const t = TOPICS.find(([re]) => re.test(text))
+  const [emoji, gifQuery] = t ? [t[1], t[2]] : FALLBACK[hash(c.term) % FALLBACK.length]
+  // About one card in three gets a GIF (when a Giphy key is set); the rest get the moving emoji.
+  return { from, to, emoji, gifQuery, gif: hash(`${c.term}|gif`) % 3 === 0, angle: 120 + (hash(c.term) % 90) }
 }

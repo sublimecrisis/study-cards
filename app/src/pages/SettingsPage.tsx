@@ -245,6 +245,33 @@ function StudySettings() {
   )
 }
 
+function FeedGifs() {
+  const s = useLiveQuery(getSettings)
+  if (!s) return null
+  return (
+    <section className="panel">
+      <h2>Scroll feed GIFs</h2>
+      <p className="muted small">
+        Cards without a picture show moving emoji. Add a free Giphy key and about one in three also shows a GIF about its
+        topic, plus a reward GIF when your combo multiplier kicks in. Get a key at{' '}
+        <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">developers.giphy.com</a> (Create an
+        App → API). It syncs to your other devices.
+      </p>
+      <label>
+        Giphy API key
+        <input
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Paste your key"
+          defaultValue={s.giphyKey}
+          onBlur={(e) => saveSettings({ giphyKey: e.target.value.trim() })}
+        />
+      </label>
+    </section>
+  )
+}
+
 export default function SettingsPage() {
   const [usage, setUsage] = useState('')
   const [persisted, setPersisted] = useState<boolean | null>(null)
@@ -281,6 +308,8 @@ export default function SettingsPage() {
       <h1>Settings</h1>
 
       <StudySettings />
+
+      <FeedGifs />
 
       <DailyReminder />
 

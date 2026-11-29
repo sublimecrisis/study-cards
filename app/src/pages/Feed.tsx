@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db, updateCard } from '../db'
-import { applySpin, comboMult, levelOf, nextBatch, posterOf, spin, XP, type FeedItem, type Spin } from '../feed'
+import { animatedEmojiUrl, applySpin, comboMult, hash, levelOf, nextBatch, posterOf, spin, XP, type FeedItem, type Spin } from '../feed'
 import QuestionView from '../QuestionView'
 import { makeQuestion, type Question } from '../quizgen'
 import { CardImage, RichText } from '../rich'
 import { loadCoursePools, loadScope, readScope } from '../scope'
+import { CELEBRATE, giphySearch } from '../giphy'
 import { recordOutcome } from '../srs'
+import { getSettings } from '../stats'
 import { twinIndex } from '../twinStore'
 import { oncePerConcept } from '../twins'
 import type { Card } from '../types'
@@ -45,6 +47,8 @@ export default function Feed() {
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null)
   const [spinning, setSpinning] = useState<{ labels: string[]; final: Spin } | null>(null)
   const [pull, setPull] = useState(0)
+  const [giphyKey, setGiphyKey] = useState('')
+  const [celebrate, setCelebrate] = useState<{ url: string; id: number } | null>(null)
   const seq = useRef(0)
   const sinceQuiz = useRef(0)
   const recent = useRef<string[]>([])
@@ -69,7 +73,7 @@ export default function Feed() {
 
   useEffect(() => {
     ;(async () => {
-      const [{ cards, sets, label }, pools, twins, st] = await Promise.all([loadScope(scope), loadCoursePools(), twinIndex(), loadStats()])
+      const [{ cards, sets, label }, pools, twins, st, settings] = await Promise.all([loadScope(scope), loadCoursePools(), twinIndex(), loadStats(), getSettings()])
       const once = oncePerConcept(cards, twins.group)
       poolOf.current = pools
       pool.current = once
@@ -77,12 +81,19 @@ export default function Feed() {
       setAll(once)
       setLabel(label)
       setStats(st)
+      setGiphyKey(settings.giphyKey)
       more(12, true)
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.toString()])
 
   const flash = (text: string) => setToast({ text, id: Date.now() })
+  useEffect(() => {
+    if (!celebrate) return
+    const t = setTimeout(() => setCelebrate(null), 2200)
+    return () => clearTimeout(t)
+  }, [celebrate])
+
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(null), 1400)
@@ -155,6 +166,12 @@ export default function Feed() {
       const c = combo + 1
       setCombo(c)
       const m = comboMult(c)
+      if (giphyKey && m > comboMult(combo)) {
+        // A reward GIF when the multiplier steps up (3, 6, 10 in a row).
+        void giphySearch(giphyKey, CELEBRATE[Math.floor(Math.random() * CELEBRATE.length)]).then((urls) => {
+          if (urls.length) setCelebrate({ url: urls[Math.floor(Math.random() * urls.length)], id: Date.now() })
+        })
+      }
       gain(XP.right * m, m > 1 ? `🔥 ${c} combo ×${m}` : '✓ Right')
       setStats((s) => {
         if (!s || c <= s.bestCombo) return s
@@ -230,7 +247,7 @@ export default function Feed() {
         {items.map((it, idx) => (
           <section key={it.key} className={`feed-item ${it.kind}`} data-idx={idx}>
             {it.kind === 'reel' ? (
-              <Reel card={it.card} setName={setNames.get(it.card.setId)} onStar={() => updateCard(it.card.id, { starred: it.card.starred ? 0 : 1 })} />
+              <Reel card={it.card} setName={setNames.get(it.card.setId)} giphyKey={giphyKey} onStar={() => updateCard(it.card.id, { starred: it.card.starred ? 0 : 1 })} />
             ) : Math.abs(idx - active) <= 0 && poolOf.current ? (
               <QuizItem card={it.card} pool={poolOf.current(it.card)} done={answered.current.get(it.key)} onAnswer={onAnswer(it, idx)} />
             ) : (
@@ -241,6 +258,12 @@ export default function Feed() {
       </div>
 
       {toast && <div key={toast.id} className="feed-toast">{toast.text}</div>}
+      {celebrate && (
+        <div key={celebrate.id} className="feed-celebrate" aria-hidden>
+          <img src={celebrate.url} alt="" />
+          <small>Powered by GIPHY</small>
+        </div>
+      )}
       {spinning && (
         <div className="feed-spin" role="status">
           <div className="feed-spin-window">
@@ -254,7 +277,36 @@ export default function Feed() {
   )
 }
 
-function Reel({ card, setName, onStar }: { card: Card; setName?: string; onStar: () => void }) {
+function PosterArt({ card, emoji, gifQuery, gif, giphyKey }: { card: Card; emoji: string; gifQuery: string; gif: boolean; giphyKey: string }) {
+  const [gifUrl, setGifUrl] = useState<string | null>(null)
+  const [emojiFailed, setEmojiFailed] = useState(false)
+  useEffect(() => {
+    if (!gif || !giphyKey) return
+    let live = true
+    void giphySearch(giphyKey, gifQuery).then((urls) => {
+      if (live && urls.length) setGifUrl(urls[hash(card.id) % urls.length])
+    })
+    return () => {
+      live = false
+    }
+  }, [gif, giphyKey, gifQuery, card.id])
+  return (
+    <div className="reel-poster-art" aria-hidden>
+      {gifUrl ? (
+        <figure className="reel-gif">
+          <img src={gifUrl} alt="" />
+          <figcaption>Powered by GIPHY</figcaption>
+        </figure>
+      ) : emojiFailed ? (
+        <span className="reel-emoji">{emoji}</span>
+      ) : (
+        <img className="reel-emoji" src={animatedEmojiUrl(emoji)} alt="" onError={() => setEmojiFailed(true)} />
+      )}
+    </div>
+  )
+}
+
+function Reel({ card, setName, giphyKey, onStar }: { card: Card; setName?: string; giphyKey: string; onStar: () => void }) {
   const [shown, setShown] = useState(false)
   const [heart, setHeart] = useState(0)
   const [starred, setStarred] = useState(!!card.starred)
@@ -278,9 +330,7 @@ function Reel({ card, setName, onStar }: { card: Card; setName?: string; onStar:
       {img ? (
         <CardImage id={img} className="reel-img" />
       ) : (
-        <div className="reel-poster-art" aria-hidden>
-          <span className="reel-emoji">{poster!.emoji}</span>
-        </div>
+        <PosterArt card={card} emoji={poster!.emoji} gifQuery={poster!.gifQuery} gif={poster!.gif} giphyKey={giphyKey} />
       )}
       <div className="reel-text">
         {setName && <span className="reel-set">{setName}</span>}

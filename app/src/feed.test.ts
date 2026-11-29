@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applySpin, comboMult, levelOf, nextBatch, posterOf, spin, QUIZ_EVERY } from './feed'
+import { applySpin, comboMult, levelOf, nextBatch, animatedEmojiUrl, posterOf, spin, QUIZ_EVERY } from './feed'
 import type { Card } from './types'
 
 const card = (id: string, extra: Partial<Card> = {}): Card => ({
@@ -75,7 +75,15 @@ describe('poster look for cards without a picture', () => {
     const a = posterOf({ setId: 's1', term: 'Firewall', definition: 'Blocks traffic' })
     const b = posterOf({ setId: 's1', term: 'Cardiac output', definition: 'Heart rate x stroke volume' })
     expect([a.from, a.to]).toEqual([b.from, b.to])
-    expect(a.emoji).toBe('🧱')
-    expect(b.emoji).toBe('❤️')
+    expect(a.emoji).toBe('🔥')
+    expect(b.emoji).toBe('🫀')
+  })
+})
+
+describe('animated emoji', () => {
+  it('builds Noto animated emoji urls, including joined emoji', () => {
+    expect(animatedEmojiUrl('🧠')).toBe('https://fonts.gstatic.com/s/e/notoemoji/latest/1f9e0/512.webp')
+    expect(animatedEmojiUrl('☁️')).toBe('https://fonts.gstatic.com/s/e/notoemoji/latest/2601_fe0f/512.webp')
+    expect(animatedEmojiUrl('😮‍💨')).toBe('https://fonts.gstatic.com/s/e/notoemoji/latest/1f62e_200d_1f4a8/512.webp')
   })
 })

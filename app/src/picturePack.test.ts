@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedImageUrl, matcher, parsePack } from './picturePack'
+import { allowedImageUrl, keepAsIs, matcher, parsePack } from './picturePack'
 import type { Card } from './types'
 
 const card = (id: string, term: string, definition: string, extra: Partial<Card> = {}): Card => ({
@@ -43,5 +43,13 @@ describe('pack files', () => {
     expect(allowedImageUrl('https://thumb.wikimedia.org/wikipedia/commons/thumb/a/b.png')).toBe(true)
     expect(allowedImageUrl('https://upload.wikimedia.org/x.png')).toBe(true)
     expect(allowedImageUrl('https://evil.example/upload.wikimedia.org/x.png')).toBe(false)
+  })
+})
+
+describe('animated GIFs', () => {
+  it('keeps small GIFs as they are and shrinks everything else', () => {
+    expect(keepAsIs({ type: 'image/gif', size: 900_000 })).toBe(true)
+    expect(keepAsIs({ type: 'image/gif', size: 9_000_000 })).toBe(false)
+    expect(keepAsIs({ type: 'image/jpeg', size: 100_000 })).toBe(false)
   })
 })
