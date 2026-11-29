@@ -387,7 +387,7 @@ export default function Feed() {
 
       <div ref={scroller} className="feed" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         {items.map((it, idx) => (
-          <section key={it.key} className={`feed-item ${it.kind}`} data-idx={idx}>
+          <section key={it.key} className={`feed-item kind-${it.kind}`} data-idx={idx}>
             {it.kind === 'reel' ? (
               <Reel
                 card={it.card}
