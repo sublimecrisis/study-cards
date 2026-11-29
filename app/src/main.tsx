@@ -4,6 +4,9 @@ import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App.tsx'
 import { startSync } from './sync'
+import { applyTheme } from './theme'
+
+applyTheme()
 
 startSync()
 // Twin cards (same concept in several chapters) share one schedule: line them up once per launch, after the first sync.

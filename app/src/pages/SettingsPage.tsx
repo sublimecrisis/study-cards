@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { exportBackup, restoreBackup } from '../backup'
 import { enableAppBadge } from '../appBadge'
+import { getTheme, setTheme, THEMES, type ThemeId } from '../theme'
 import { db } from '../db'
 import { getSettings, saveSettings } from '../stats'
 import { sendCode, setPassword, signInWithPassword, signOut, verifyCode } from '../cloud'
@@ -246,6 +247,36 @@ function StudySettings() {
   )
 }
 
+function ThemePicker() {
+  const [cur, setCur] = useState<ThemeId>(getTheme)
+  return (
+    <section className="panel">
+      <h2>Theme</h2>
+      <div className="theme-grid">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            className={`theme-option ${cur === t.id ? 'on' : ''}`}
+            onClick={() => {
+              setTheme(t.id)
+              setCur(t.id)
+            }}
+          >
+            <span className="theme-swatch">
+              {t.swatch.map((c) => (
+                <span key={c} style={{ background: c }} />
+              ))}
+            </span>
+            {t.name}
+            {cur === t.id && ' ✓'}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Saved on this device.</p>
+    </section>
+  )
+}
+
 function IconBadge() {
   const [msg, setMsg] = useState('')
   return (
@@ -341,6 +372,8 @@ export default function SettingsPage() {
   return (
     <>
       <h1>Settings</h1>
+
+      <ThemePicker />
 
       <StudySettings />
 

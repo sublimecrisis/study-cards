@@ -631,3 +631,66 @@ img.reel-emoji { width: 128px; height: 128px; }
 .badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 12px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); opacity: .55; }
 .badge.got { opacity: 1; border-color: #facc15; box-shadow: 0 0 0 1px #facc1555; }
 .badge-icon { font-size: 34px; }
+
+/* ---- theme picker ---- */
+.theme-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+.theme-option { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface-2); cursor: pointer; font-weight: 600; }
+.theme-option.on { border-color: var(--accent); }
+.theme-swatch { display: flex; }
+.theme-swatch span { width: 18px; height: 18px; border-radius: 50%; margin-left: -5px; border: 2px solid var(--surface); }
+.theme-swatch span:first-child { margin-left: 0; }
+
+/* ---- Vice Sunset: neon pink, sunset orange, ocean teal over a purple dusk (always dark) ---- */
+:root[data-theme='vice'] {
+  --bg: #140a24;
+  --surface: rgb(36 16 60 / 88%);
+  --surface-2: #33175a;
+  --text: #fff0f7;
+  --muted: #cfa9dc;
+  --border: #4d2475;
+  --accent: #ff3fa4;
+  --accent-soft: #4b1846;
+  --accent-text: #1c0616;
+  --accent-2: #ff8a3d;
+  --teal: #19d3c5;
+  --danger: #ff6b5b;
+  --warn-bg: #3f2410;
+  --warn-text: #ffc46b;
+  --star: #ffb347;
+  --shadow: 0 6px 24px rgb(0 0 0 / 35%);
+  color-scheme: dark;
+}
+[data-theme='vice'] body {
+  background:
+    radial-gradient(120% 60% at 50% 115%, #ff8a3d55, #ff3fa422 45%, transparent 70%),
+    linear-gradient(180deg, #120822 0%, #22093a 45%, #3d0f45 80%, #5a1840 100%) fixed;
+  min-height: 100vh;
+}
+[data-theme='vice'] a { color: var(--teal); }
+[data-theme='vice'] .streak-risk { color: #1c0616; }
+[data-theme='vice'] .drop-tile.done { color: var(--text); background: var(--surface); box-shadow: none; text-shadow: none; }
+[data-theme='vice'] h1 {
+  font-weight: 900; letter-spacing: 0.01em; font-style: italic;
+  background: linear-gradient(90deg, #ff3fa4, #ff8a3d 60%, #ffd36b); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 10px #ff3fa455);
+}
+[data-theme='vice'] .brand {
+  font-weight: 900; font-style: italic;
+  background: linear-gradient(90deg, #ff3fa4, #ff8a3d); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+[data-theme='vice'] .topbar, [data-theme='vice'] .tabbar {
+  background: rgb(20 8 36 / 82%); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-color: #ff3fa455;
+}
+[data-theme='vice'] .tab.active { color: #ff6fbc; text-shadow: 0 0 12px #ff3fa4aa; }
+[data-theme='vice'] .btn.primary {
+  background: linear-gradient(100deg, #ff3fa4, #ff8a3d); border-color: transparent; color: #1c0616; font-weight: 800;
+  box-shadow: 0 4px 18px #ff3fa455;
+}
+[data-theme='vice'] .panel, [data-theme='vice'] .today { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+[data-theme='vice'] .today { border-color: #ff3fa466; }
+[data-theme='vice'] .stat-num { color: #ffd36b; }
+[data-theme='vice'] .drop-tile { color: #fff; text-shadow: 0 1px 6px #0005; background: linear-gradient(110deg, #ff8a3d, #ff3fa4 55%, #8b2fc9); box-shadow: 0 8px 30px #ff3fa455; }
+[data-theme='vice'] .drop-go { color: #c0267a; }
+[data-theme='vice'] .feed-bar span, [data-theme='vice'] .goal-bar span { background: linear-gradient(90deg, #19d3c5, #ff3fa4, #ff8a3d); }
+[data-theme='vice'] .feed-hud { background: linear-gradient(#140a24ee, #140a2400); }
+[data-theme='vice'] .badge.got { border-color: #ff8a3d; box-shadow: 0 0 14px #ff3fa455; }
