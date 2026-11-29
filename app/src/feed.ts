@@ -126,3 +126,54 @@ export function applySpin(s: Spin, all: Card[], current: Card[]): Card[] {
     : all
   return f.length ? f : all
 }
+
+/** Colour schemes for cards without a picture; each set keeps the same one. */
+export const POSTER_PALETTES: [string, string][] = [
+  ['#7c3aed', '#db2777'], ['#2563eb', '#06b6d4'], ['#059669', '#84cc16'], ['#ea580c', '#facc15'],
+  ['#dc2626', '#f97316'], ['#0891b2', '#6366f1'], ['#9333ea', '#3b82f6'], ['#be123c', '#7c3aed'],
+  ['#0f766e', '#22d3ee'], ['#b45309', '#ef4444'],
+]
+
+// First match wins, so specific topics come before broad ones.
+const TOPIC_EMOJI: [RegExp, string][] = [
+  [/\b(phish|spam|social engineer|pretext)/, '🎣'],
+  [/\b(malware|virus|worm|trojan|ransom|rootkit|botnet|keylog)/, '🦠'],
+  [/\b(encrypt|cipher|crypt|hash|certificate|pki|tls|ssl|key pair)/, '🔐'],
+  [/\b(password|authenticat|mfa|credential|login|identity|sso|kerberos)/, '🔑'],
+  [/\b(firewall|ids|ips|waf|perimeter)/, '🧱'],
+  [/\b(network|port|tcp|udp|dns|ip address|router|switch|packet|vlan|subnet)/, '🌐'],
+  [/\b(cloud|saas|iaas|paas|container|kubernetes)/, '☁️'],
+  [/\b(log|siem|monitor|alert|detect)/, '📈'],
+  [/\b(vulnerab|exploit|cve|patch|scan|pentest|penetration)/, '🐛'],
+  [/\b(incident|forensic|breach|attack|threat|adversar)/, '🚨'],
+  [/\b(risk|compliance|policy|regulat|audit|governance|gdpr|hipaa|pci)/, '📋'],
+  [/\b(server|database|sql|code|script|api|software|application)/, '💻'],
+  [/\b(heart|cardio|blood|pulse|aerobic|vo2)/, '❤️'],
+  [/\b(lung|breath|respirat|oxygen)/, '🫁'],
+  [/\b(bone|skelet|joint|spine|vertebra|pelvi)/, '🦴'],
+  [/\b(brain|nerv|neural|neuro|proprioce)/, '🧠'],
+  [/\b(protein|carb|fat|nutri|diet|calori|vitamin|mineral|food|meal|eat)/, '🥗'],
+  [/\b(water|hydrat|fluid)/, '💧'],
+  [/\b(stretch|flexib|mobility|myofascial|foam roll)/, '🧘'],
+  [/\b(balance|stabil|core)/, '⚖️'],
+  [/\b(run|sprint|speed|agility|quickness|plyometric|jump)/, '🏃'],
+  [/\b(muscle|strength|hypertrophy|lift|squat|press|curl|row|resistance|rep|set)/, '💪'],
+  [/\b(posture|kinetic chain|alignment|compensation)/, '🧍'],
+  [/\b(client|coach|trainer|behavio|motivat|goal|communicat)/, '🗣️'],
+  [/\b(business|sales|market|career|liabilit|insurance)/, '💼'],
+  [/\b(assess|test|measure|bmi|body comp)/, '📏'],
+]
+
+const hash = (s: string) => {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+
+/** How a card with no picture is drawn: its set's colours and an emoji for its topic. */
+export function posterOf(c: Pick<Card, 'term' | 'definition' | 'setId'>, setName = '') {
+  const [from, to] = POSTER_PALETTES[hash(c.setId) % POSTER_PALETTES.length]
+  const text = `${c.term} ${c.definition} ${setName}`.toLowerCase()
+  const emoji = TOPIC_EMOJI.find(([re]) => re.test(text))?.[1] ?? ['✨', '💡', '📚', '🎯'][hash(c.term) % 4]
+  return { from, to, emoji, angle: 120 + (hash(c.term) % 90) }
+}

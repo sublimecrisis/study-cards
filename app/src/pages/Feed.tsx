@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { db, updateCard } from '../db'
-import { applySpin, comboMult, levelOf, nextBatch, spin, XP, type FeedItem, type Spin } from '../feed'
+import { applySpin, comboMult, levelOf, nextBatch, posterOf, spin, XP, type FeedItem, type Spin } from '../feed'
 import QuestionView from '../QuestionView'
 import { makeQuestion, type Question } from '../quizgen'
 import { CardImage, RichText } from '../rich'
@@ -260,6 +260,7 @@ function Reel({ card, setName, onStar }: { card: Card; setName?: string; onStar:
   const [starred, setStarred] = useState(!!card.starred)
   const lastTap = useRef(0)
   const img = card.termImage ?? card.defImage
+  const poster = img ? null : posterOf(card, setName)
   const tap = () => {
     const now = Date.now()
     if (now - lastTap.current < 300) {
@@ -273,8 +274,14 @@ function Reel({ card, setName, onStar }: { card: Card; setName?: string; onStar:
     lastTap.current = now
   }
   return (
-    <div className="reel" onClick={tap}>
-      {img ? <CardImage id={img} className="reel-img" /> : <div className="reel-img reel-noimg" aria-hidden>📇</div>}
+    <div className={`reel ${poster ? 'poster' : ''} ${poster && card.term.length + (shown ? card.definition.length : 0) > 140 ? 'long' : ''}`} onClick={tap} style={poster ? { background: `linear-gradient(${poster.angle}deg, ${poster.from}, ${poster.to})` } : undefined}>
+      {img ? (
+        <CardImage id={img} className="reel-img" />
+      ) : (
+        <div className="reel-poster-art" aria-hidden>
+          <span className="reel-emoji">{poster!.emoji}</span>
+        </div>
+      )}
       <div className="reel-text">
         {setName && <span className="reel-set">{setName}</span>}
         <h2><RichText text={card.term} /></h2>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applySpin, comboMult, levelOf, nextBatch, spin, QUIZ_EVERY } from './feed'
+import { applySpin, comboMult, levelOf, nextBatch, posterOf, spin, QUIZ_EVERY } from './feed'
 import type { Card } from './types'
 
 const card = (id: string, extra: Partial<Card> = {}): Card => ({
@@ -67,5 +67,15 @@ describe('randomizer', () => {
     const names = new Map([['s1', 'One'], ['s2', 'Two']])
     const rnd = seeded(11)
     for (let i = 0; i < 50; i++) expect(spin(all, names, rnd).label).toBeTruthy()
+  })
+})
+
+describe('poster look for cards without a picture', () => {
+  it('keeps one colour scheme per set and picks a topic emoji', () => {
+    const a = posterOf({ setId: 's1', term: 'Firewall', definition: 'Blocks traffic' })
+    const b = posterOf({ setId: 's1', term: 'Cardiac output', definition: 'Heart rate x stroke volume' })
+    expect([a.from, a.to]).toEqual([b.from, b.to])
+    expect(a.emoji).toBe('🧱')
+    expect(b.emoji).toBe('❤️')
   })
 })
