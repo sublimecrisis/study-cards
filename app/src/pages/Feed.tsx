@@ -457,7 +457,7 @@ function PosterArt({ card, emoji, gifQuery, gif, giphyKey }: { card: Card; emoji
   }, [gif, giphyKey, gifQuery, card.id])
   return (
     <div className="reel-poster-art" aria-hidden>
-      {gifUrl ? (
+      {gif && gifUrl ? (
         <figure className="reel-gif">
           <img src={gifUrl} alt="" />
           <figcaption>Powered by GIPHY</figcaption>
@@ -469,6 +469,24 @@ function PosterArt({ card, emoji, gifQuery, gif, giphyKey }: { card: Card; emoji
       )}
     </div>
   )
+}
+
+const HIDDEN_GIFS = 'study-cards:hidden-gifs'
+function hiddenGifs(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(HIDDEN_GIFS) || '[]'))
+  } catch {
+    return new Set()
+  }
+}
+function hideGif(id: string) {
+  const s = hiddenGifs()
+  s.add(id)
+  try {
+    localStorage.setItem(HIDDEN_GIFS, JSON.stringify([...s]))
+  } catch {
+    /* private mode: hidden for this visit only */
+  }
 }
 
 function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
@@ -491,10 +509,17 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
   }, [playing])
   const [heart, setHeart] = useState(0)
   const [starred, setStarred] = useState(!!card.starred)
+  const [flagged, setFlagged] = useState(!!card.needsCheck)
+  const [menu, setMenu] = useState(false)
+  const [picGone, setPicGone] = useState(false)
+  const [gifHidden, setGifHidden] = useState(() => hiddenGifs().has(card.id))
   const lastTap = useRef(0)
-  const img = card.termImage ?? card.defImage
+  const img = picGone ? null : card.termImage ?? card.defImage
   const poster = img ? null : posterOf(card, setName)
+  const showsGif = !!poster && poster.gif && !!giphyKey && !gifHidden
+  const imported = !!img && !!card.imageCredit && img === card.defImage
   const tap = () => {
+    if (menu) return setMenu(false)
     const now = Date.now()
     if (now - lastTap.current < 300) {
       // Double tap = star it (like a heart), TikTok-style.
@@ -511,7 +536,7 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
       {img ? (
         <CardImage id={img} className="reel-img" />
       ) : (
-        <PosterArt card={card} emoji={poster!.emoji} gifQuery={poster!.gifQuery} gif={poster!.gif} giphyKey={giphyKey} />
+        <PosterArt card={card} emoji={poster!.emoji} gifQuery={poster!.gifQuery} gif={poster!.gif && !gifHidden} giphyKey={giphyKey} />
       )}
       <div className="reel-text">
         {setName && <span className="reel-set">{setName}</span>}
@@ -535,6 +560,52 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
       >
         {starred ? '★' : '☆'}
       </button>
+      <button
+        className={`reel-flag ${flagged ? 'on' : ''}`}
+        onClick={(e) => {
+          e.stopPropagation()
+          setMenu((m) => !m)
+        }}
+        aria-label="Flag or fix this card"
+      >
+        {flagged ? '⚑' : '⚐'}
+      </button>
+      {menu && (
+        <div className="reel-menu" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => {
+              setFlagged(!flagged)
+              updateCard(card.id, { needsCheck: flagged ? 0 : 1 })
+              setMenu(false)
+            }}
+          >
+            {flagged ? '⚑ Unflag this card' : '⚐ Flag card to check later'}
+          </button>
+          {imported && (
+            <button
+              onClick={() => {
+                updateCard(card.id, { defImage: null, imageCredit: null })
+                setPicGone(true)
+                setMenu(false)
+              }}
+            >
+              🗑 Wrong picture: remove it
+            </button>
+          )}
+          {showsGif && (
+            <button
+              onClick={() => {
+                hideGif(card.id)
+                setGifHidden(true)
+                setMenu(false)
+              }}
+            >
+              🙈 Wrong GIF: hide it
+            </button>
+          )}
+          <button className="muted" onClick={() => setMenu(false)}>Cancel</button>
+        </div>
+      )}
       {heart > 0 && <span key={heart} className="reel-heart">★</span>}
       {playing && <span className="reel-progress" style={{ animationDuration: `${NEXT_MS}ms` }} />}
     </div>

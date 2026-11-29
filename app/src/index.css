@@ -582,6 +582,12 @@ img.reel-emoji { width: 128px; height: 128px; }
 .reel-credit { margin: 8px 0 0; font-size: 11px; opacity: .55; }
 .reel-star { position: absolute; right: 12px; bottom: 26px; width: 46px; height: 46px; border-radius: 999px; border: 0; background: #ffffff22; color: #fff; font-size: 24px; cursor: pointer; }
 .reel-star.on { color: #facc15; }
+.reel-flag { position: absolute; right: 12px; bottom: 82px; width: 46px; height: 46px; border-radius: 999px; border: 0; background: #ffffff22; color: #fff; font-size: 22px; cursor: pointer; }
+.reel-flag.on { background: #f97316; color: #fff; }
+.reel-menu { position: absolute; right: 66px; bottom: 26px; z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px; background: #111827ee; box-shadow: 0 8px 24px #0006; max-width: min(280px, calc(100% - 90px)); }
+.reel-menu button { border: 0; background: transparent; color: #fff; font-size: 15px; text-align: left; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+.reel-menu button:hover { background: #ffffff1a; }
+.reel-menu button.muted { opacity: .7; }
 .reel-heart { position: absolute; left: 50%; top: 42%; font-size: 110px; color: #facc15; transform: translate(-50%, -50%); animation: feed-heart .8s forwards; pointer-events: none; }
 .feed-quiz { width: 100%; max-width: 560px; max-height: 100%; overflow-y: auto; background: var(--surface); color: var(--text); border-radius: 18px; padding: 16px; box-sizing: border-box; }
 .feed-quiz-tag { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--text); margin-bottom: 8px; }
