@@ -111,8 +111,8 @@ export interface ExtrasOpts {
   rnd?: () => number
 }
 
-/** Gaps between extras (items): a fact every 5–8, a surprise every 10–16, a game every 18–26. */
-export const GAPS = { fact: [5, 8], surprise: [10, 16], game: [18, 26] } as const
+/** Gaps between extras (items): a fact every 5–8, a surprise every 7–10, a game every 18–26. */
+export const GAPS = { fact: [5, 8], surprise: [7, 10], game: [18, 26] } as const
 const due = (since: number, [lo, hi]: readonly [number, number], rnd: () => number) => since >= lo + Math.floor(rnd() * (hi - lo + 1))
 
 /**
