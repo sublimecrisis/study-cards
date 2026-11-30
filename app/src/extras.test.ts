@@ -48,6 +48,17 @@ describe('extras between cards', () => {
     expect(on.some((x) => x.surprise?.spicy)).toBe(true)
   })
 
+  it('surprises also come from Wikimedia, even without a Giphy key; spicy never does', () => {
+    const wikiOnly = sprinkle(nextBatch(cards, 120, { rnd: seeded(2) }), fresh(), opts({ wow: [], wiki: ['beating heart'] }))
+    const s1 = wikiOnly.filter((x) => x.kind === 'surprise')
+    expect(s1.length).toBeGreaterThan(0)
+    expect(s1.every((x) => x.surprise!.source === 'wiki')).toBe(true)
+    const both = sprinkle(nextBatch(cards, 400, { rnd: seeded(5) }), fresh(), opts({ wiki: ['beating heart'], spicy: ['sexy'] }))
+    const s2 = both.filter((x) => x.kind === 'surprise')
+    expect(new Set(s2.map((x) => x.surprise!.source))).toEqual(new Set(['giphy', 'wiki']))
+    expect(s2.filter((x) => x.surprise!.spicy).every((x) => x.surprise!.source === 'giphy')).toBe(true)
+  })
+
   it('games need enough short cards; spot needs pictures', () => {
     expect(gamesFor(cards.slice(0, 3))).toEqual([])
     expect(gamesFor(cards)).toEqual(['match', 'speed'])

@@ -28,3 +28,37 @@ export function giphySearch(key: string, q: string, rating: 'g' | 'pg-13' | 'r' 
 
 /** Searches shown as a reward when a combo multiplier kicks in. */
 export const CELEBRATE = ['nailed it', 'you got this', 'celebrate', 'mind blown', 'lets go', 'smart']
+
+export interface WikiGif { url: string; credit: string; page: string }
+const wikiCache = new Map<string, Promise<WikiGif[]>>()
+const OK_LICENSE = /^(cc0|public domain|pd|cc by(-sa)?)/i
+
+/** Animated GIFs from Wikimedia Commons (no key; CORS via origin=*), 330px standard thumbnails. */
+export function wikiGifSearch(q: string): Promise<WikiGif[]> {
+  let p = wikiCache.get(q)
+  if (!p) {
+    const url = `https://commons.wikimedia.org/w/api.php?${new URLSearchParams({
+      origin: '*', action: 'query', format: 'json', generator: 'search', gsrnamespace: '6',
+      gsrsearch: `${q} filemime:image/gif`, gsrlimit: '20', prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: '330',
+    })}`
+    type Page = { title: string; imageinfo?: { thumburl?: string; descriptionurl?: string; size?: number; extmetadata?: Record<string, { value?: string }> }[] }
+    p = fetch(url)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((j: { query?: { pages?: Record<string, Page> } }) =>
+        Object.values(j.query?.pages ?? {}).flatMap((pg) => {
+          const ii = pg.imageinfo?.[0]
+          const md = ii?.extmetadata ?? {}
+          const lic = (md.LicenseShortName?.value ?? '').replace(/<[^>]+>/g, '').trim()
+          const artist = (md.Artist?.value ?? '').replace(/<[^>]+>/g, '').trim().slice(0, 40)
+          if (!ii?.thumburl || !OK_LICENSE.test(lic) || (ii.size ?? 0) > 15_000_000) return []
+          return [{ url: ii.thumburl.split('?')[0], credit: `${artist || 'Wikimedia Commons'} · ${lic}`, page: ii.descriptionurl ?? '' }]
+        }),
+      )
+      .catch(() => {
+        wikiCache.delete(q)
+        return []
+      })
+    wikiCache.set(q, p)
+  }
+  return p
+}

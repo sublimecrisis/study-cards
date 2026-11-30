@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { db, updateCard } from '../db'
 import {
   animatedEmojiUrl, applySpin, comboMult, dailyDrop, DROP_SIZE, gamesFor, hash, levelOf, newBadges, nextBatch, openBox, posterOf, spin,
-  sprinkle, SPICY_SEARCHES, wowSearches, XP, type CourseProg, type ExtrasState, type FeedItem, type Prize, type Spin,
+  sprinkle, SPICY_SEARCHES, wikiSearches, wowSearches, XP, type CourseProg, type ExtrasState, type FeedItem, type Prize, type Spin,
 } from '../feed'
 import { markFactSeen, nextFact, topicsFor, type Fact, type FactTopic } from '../facts'
 import { courseProgress } from '../achievements'
@@ -13,7 +13,7 @@ import QuestionView from '../QuestionView'
 import { makeQuestion, type Question } from '../quizgen'
 import { CardImage, RichText } from '../rich'
 import { loadCoursePools, loadScope, readScope } from '../scope'
-import { CELEBRATE, giphySearch } from '../giphy'
+import { CELEBRATE, giphySearch, wikiGifSearch } from '../giphy'
 import { recordOutcome } from '../srs'
 import { activeNow } from '../studyClock'
 import { FocusPill } from '../FocusLayer'
@@ -127,6 +127,7 @@ export default function Feed() {
       fact: () => nextFact(o.topics),
       games: gamesFor(pool.current),
       wow: o.giphy ? wowSearches(o.topics) : [],
+      wiki: wikiSearches(o.topics),
       spicy: o.giphy && o.spicy ? SPICY_SEARCHES : [],
     })
     setItems((cur) => (reset ? full : [...cur, ...full]))
@@ -474,6 +475,7 @@ export default function Feed() {
               <SurpriseItem
                 query={it.surprise.query}
                 spicy={it.surprise.spicy}
+                source={it.surprise.source}
                 giphyKey={giphyKey}
                 active={Math.abs(idx - active) <= 1}
                 onOpen={() => {
@@ -823,22 +825,28 @@ function FactItem({ fact, onRead, active }: { fact: Fact; onRead: () => void; ac
   )
 }
 
-function SurpriseItem({ query, spicy, giphyKey, active, onOpen }: { query: string; spicy: boolean; giphyKey: string; active: boolean; onOpen: () => void }) {
-  const [url, setUrl] = useState<string | null>(null)
+function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen }: { query: string; spicy: boolean; source?: 'giphy' | 'wiki'; giphyKey: string; active: boolean; onOpen: () => void }) {
+  const [gif, setGif] = useState<{ url: string; credit: string } | null>(null)
+  const url = gif?.url
   const [none, setNone] = useState(false)
   const [peek, setPeek] = useState(!spicy)
   useEffect(() => {
     if (!active || url || none) return
     let live = true
-    void giphySearch(giphyKey, query, spicy ? 'r' : 'g').then((urls) => {
+    const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
+    const load: Promise<{ url: string; credit: string }[]> =
+      source === 'wiki'
+        ? wikiGifSearch(query)
+        : giphySearch(giphyKey, query, spicy ? 'r' : 'g').then((us) => us.map((u) => ({ url: u, credit: 'Powered by GIPHY' })))
+    void load.then((xs) => {
       if (!live) return
-      if (urls.length) setUrl(urls[Math.floor(Math.random() * urls.length)])
+      if (xs.length) setGif(pick(xs))
       else setNone(true)
     })
     return () => {
       live = false
     }
-  }, [active, url, none, giphyKey, query, spicy])
+  }, [active, url, none, giphyKey, query, spicy, source])
   useEffect(() => {
     if (active && peek && url) onOpen()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -850,7 +858,7 @@ function SurpriseItem({ query, spicy, giphyKey, active, onOpen }: { query: strin
       {url ? (
         <figure className={peek ? '' : 'blurred'}>
           <img src={url} alt="" />
-          <figcaption>Powered by GIPHY</figcaption>
+          <figcaption>{gif!.credit}</figcaption>
         </figure>
       ) : (
         <div className="feed-surprise-wait">…</div>

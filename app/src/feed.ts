@@ -15,7 +15,7 @@ export type FeedItem = {
   fact?: Fact
   game?: GameKind
   /** Surprise: a GIF search, and whether it's a 🌶 spicy one (blurred until tapped). */
-  surprise?: { query: string; spicy: boolean }
+  surprise?: { query: string; spicy: boolean; source?: 'giphy' | 'wiki' }
   /** Quiz worth 3× XP (a random surprise). */
   golden?: boolean
   /** Quiz brought back because you missed this card a few items ago. */
@@ -104,8 +104,10 @@ export interface ExtrasOpts {
   fact: () => Fact
   /** Games this pool can run (spot needs 4+ picture cards, the others 4+ short cards). */
   games: GameKind[]
-  /** Surprise GIF searches; empty = no surprises (no Giphy key). */
+  /** Giphy surprise searches; empty = no Giphy key. */
   wow: string[]
+  /** Wikimedia Commons animation searches (no key needed). */
+  wiki?: string[]
   /** Spicy searches; empty = off (the setting). */
   spicy: string[]
   rnd?: () => number
@@ -134,10 +136,13 @@ export function sprinkle(batch: FeedItem[], st: ExtrasState, o: ExtrasOpts): Fee
       const game = o.games.includes('speed') && rnd() < 0.5 ? 'speed' : o.games[Math.floor(rnd() * o.games.length)]
       out.push({ key: `x${st.seq++}-game`, kind: 'game', card, game })
       st.sinceGame = 0
-    } else if ((o.wow.length || o.spicy.length) && due(st.sinceSurprise, GAPS.surprise, rnd)) {
-      const spicy = o.spicy.length > 0 && (!o.wow.length || rnd() < 0.5)
-      const list = spicy ? o.spicy : o.wow
-      out.push({ key: `x${st.seq++}-surprise`, kind: 'surprise', card, surprise: { query: list[Math.floor(rnd() * list.length)], spicy } })
+    } else if ((o.wow.length || o.spicy.length || o.wiki?.length) && due(st.sinceSurprise, GAPS.surprise, rnd)) {
+      const wiki = o.wiki ?? []
+      const spicy = o.spicy.length > 0 && ((!o.wow.length && !wiki.length) || rnd() < 0.5)
+      // Normal surprises: Giphy memes and Wikimedia animations (about 40% Wikimedia when both are there).
+      const fromWiki = !spicy && wiki.length > 0 && (!o.wow.length || rnd() < 0.4)
+      const list = spicy ? o.spicy : fromWiki ? wiki : o.wow
+      out.push({ key: `x${st.seq++}-surprise`, kind: 'surprise', card, surprise: { query: list[Math.floor(rnd() * list.length)], spicy, source: fromWiki ? 'wiki' : 'giphy' } })
       st.sinceSurprise = 0
     } else if (due(st.sinceFact, GAPS.fact, rnd)) {
       out.push({ key: `x${st.seq++}-fact`, kind: 'fact', card, fact: o.fact() })
@@ -181,6 +186,15 @@ const WOW_BODY = ['side eye', 'poker face', 'suspicious', 'eye roll', 'raised ey
 const WOW_GAME = ['chess', 'poker', 'checkmate', 'auction', 'negotiation']
 export function wowSearches(topics: Set<string>): string[] {
   return [...WOW_BASE, ...(topics.has('fitness') ? WOW_FIT : []), ...(topics.has('cyber') ? WOW_CYBER : []), ...(topics.has('body') ? WOW_BODY : []), ...(topics.has('game') ? WOW_GAME : [])]
+}
+// Real animations from Wikimedia Commons (no key): science, anatomy, algorithms, games.
+const WIKI_BASE = ["Newton's cradle", 'pendulum wave', 'optical illusion animation', 'Mandelbrot zoom', 'planet orbit animation', 'lissajous animation', 'double pendulum']
+const WIKI_FIT = ['beating heart', 'muscle contraction animation', 'Anatomography muscle', 'human gait animation', 'squat animation', 'running animation', 'lungs breathing animation']
+const WIKI_CYBER = ['sorting algorithm animation', 'public key encryption animation', 'Enigma rotor', 'packet routing animation', 'binary counter animation', 'Dijkstra animation']
+const WIKI_BODY = ['eye blink animation', 'facial muscles animation', 'pupil dilation animation', 'Muybridge']
+const WIKI_GAME = ['chess animation', 'knight tour animation', 'rock paper scissors animation', 'Go game animation', 'Tower of Hanoi animation']
+export function wikiSearches(topics: Set<string>): string[] {
+  return [...WIKI_BASE, ...(topics.has('fitness') ? WIKI_FIT : []), ...(topics.has('cyber') ? WIKI_CYBER : []), ...(topics.has('body') ? WIKI_BODY : []), ...(topics.has('game') ? WIKI_GAME : [])]
 }
 /** Spicy (opt-in, Giphy's top rating R; Paul lifted the PG-13 cap 2026-11-30. Blurred until tapped). */
 export const SPICY_SEARCHES = ['sexy', 'flirty', 'flirt', 'wink', 'hot woman', 'sexy dance', 'bikini', 'fitness model', 'beach body', 'seductive', 'blow kiss', 'sexy workout']
