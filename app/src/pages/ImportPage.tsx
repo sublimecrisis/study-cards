@@ -327,7 +327,7 @@ function PicturePacks() {
       {error && <p className="error">{error}</p>}
       {res && (
         <p>
-          ✓ Added <b>{res.pictures}</b> pictures{res.replaced > 0 && <> ({res.replaced} replaced a flagged one)</>} and <b>{res.captions}</b> captions.
+          ✓ Added <b>{res.pictures}</b> pictures{res.replaced > 0 && <> ({res.replaced} replaced a flagged one)</>}{res.removed > 0 && <>, removed <b>{res.removed}</b> that didn't fit,</>} and <b>{res.captions}</b> captions.
           {res.skipped > 0 && <> {res.skipped} cards kept their own picture.</>}
           {res.failed > 0 && <> {res.failed} pictures couldn't be downloaded (try importing again later).</>}
           {res.missing > 0 && <> {res.missing} cards no longer exist.</>}

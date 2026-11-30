@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedImageUrl, decodeImageData, keepAsIs, matcher, MAX_EMBED_BYTES, packPicture, parsePack, safeSource } from './picturePack'
+import { allowedImageUrl, decodeImageData, keepAsIs, matcher, MAX_EMBED_BYTES, packPicture, parsePack, safeSource, shouldRemove } from './picturePack'
 import type { Card } from './types'
 
 const card = (id: string, term: string, definition: string, extra: Partial<Card> = {}): Card => ({
@@ -77,5 +77,17 @@ describe('picture packs v2 (embedded pictures)', () => {
     expect(packPicture({ defImage: 'img', imageCredit: { author: 'a', license: 'CC BY', source: '' } })).toBe(true)
     expect(packPicture({ defImage: 'img', imageCredit: null })).toBe(false)
     expect(packPicture({ defImage: null, imageCredit: null })).toBe(false)
+  })
+})
+
+describe('removing a wrong pack picture', () => {
+  const credit = { author: 'x', license: 'CC BY 4.0', source: 'https://commons.wikimedia.org/wiki/File:A.jpg' }
+  it('removes only the exact pack picture it was judged on', () => {
+    expect(shouldRemove({ defImage: 'i', termImage: null, imageCredit: credit }, { source: credit.source })).toBe(true)
+    expect(shouldRemove({ defImage: 'i', termImage: null, imageCredit: credit }, { source: 'https://commons.wikimedia.org/wiki/File:B.jpg' })).toBe(false)
+  })
+  it('never removes your own picture', () => {
+    expect(shouldRemove({ defImage: 'i', termImage: null, imageCredit: null }, { source: credit.source })).toBe(false)
+    expect(shouldRemove({ defImage: 'i', termImage: null, imageCredit: credit }, {})).toBe(false)
   })
 })
