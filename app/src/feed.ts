@@ -15,7 +15,7 @@ export type FeedItem = {
   fact?: Fact
   game?: GameKind
   /** Surprise: a GIF search, and whether it's a 🌶 spicy one (blurred until tapped). */
-  surprise?: { query: string; spicy: boolean; source?: 'giphy' | 'wiki' }
+  surprise?: { query: string; spicy: boolean; source?: 'giphy' | 'wiki' | 'still' }
   /** Quiz worth 3× XP (a random surprise). */
   golden?: boolean
   /** Quiz brought back because you missed this card a few items ago. */
@@ -108,13 +108,15 @@ export interface ExtrasOpts {
   wow: string[]
   /** Wikimedia Commons animation searches (no key needed). */
   wiki?: string[]
+  /** Wikimedia Featured-picture searches (stunning stills, no key). */
+  stills?: string[]
   /** Spicy searches; empty = off (the setting). */
   spicy: string[]
   rnd?: () => number
 }
 
-/** Gaps between extras (items): a fact every 5–8, a surprise every 7–10, a game every 18–26. */
-export const GAPS = { fact: [5, 8], surprise: [7, 10], game: [18, 26] } as const
+/** Gaps between extras (items): a fact every 5–8, a surprise every 5–7, a game every 18–26. */
+export const GAPS = { fact: [5, 8], surprise: [5, 7], game: [18, 26] } as const
 const due = (since: number, [lo, hi]: readonly [number, number], rnd: () => number) => since >= lo + Math.floor(rnd() * (hi - lo + 1))
 
 /**
@@ -136,13 +138,17 @@ export function sprinkle(batch: FeedItem[], st: ExtrasState, o: ExtrasOpts): Fee
       const game = o.games.includes('speed') && rnd() < 0.5 ? 'speed' : o.games[Math.floor(rnd() * o.games.length)]
       out.push({ key: `x${st.seq++}-game`, kind: 'game', card, game })
       st.sinceGame = 0
-    } else if ((o.wow.length || o.spicy.length || o.wiki?.length) && due(st.sinceSurprise, GAPS.surprise, rnd)) {
+    } else if ((o.wow.length || o.spicy.length || o.wiki?.length || o.stills?.length) && due(st.sinceSurprise, GAPS.surprise, rnd)) {
       const wiki = o.wiki ?? []
-      const spicy = o.spicy.length > 0 && ((!o.wow.length && !wiki.length) || rnd() < 0.5)
-      // Normal surprises: Giphy memes and Wikimedia animations (about 40% Wikimedia when both are there).
-      const fromWiki = !spicy && wiki.length > 0 && (!o.wow.length || rnd() < 0.4)
-      const list = spicy ? o.spicy : fromWiki ? wiki : o.wow
-      out.push({ key: `x${st.seq++}-surprise`, kind: 'surprise', card, surprise: { query: list[Math.floor(rnd() * list.length)], spicy, source: fromWiki ? 'wiki' : 'giphy' } })
+      const stills = o.stills ?? []
+      const free = wiki.length + stills.length > 0
+      const spicy = o.spicy.length > 0 && ((!o.wow.length && !free) || rnd() < 0.5)
+      // Normal surprises: Giphy memes, Wikimedia animations and Featured pictures (~40% Wikimedia when Giphy is on).
+      const fromWiki = !spicy && free && (!o.wow.length || rnd() < 0.4)
+      const still = fromWiki && stills.length > 0 && (!wiki.length || rnd() < 0.5)
+      const list = spicy ? o.spicy : still ? stills : fromWiki ? wiki : o.wow
+      const source = still ? 'still' : fromWiki ? 'wiki' : 'giphy'
+      out.push({ key: `x${st.seq++}-surprise`, kind: 'surprise', card, surprise: { query: list[Math.floor(rnd() * list.length)], spicy, source } })
       st.sinceSurprise = 0
     } else if (due(st.sinceFact, GAPS.fact, rnd)) {
       out.push({ key: `x${st.seq++}-fact`, kind: 'fact', card, fact: o.fact() })
@@ -195,6 +201,15 @@ const WIKI_BODY = ['eye blink animation', 'facial muscles animation', 'pupil dil
 const WIKI_GAME = ['chess animation', 'knight tour animation', 'rock paper scissors animation', 'Go game animation', 'Tower of Hanoi animation']
 export function wikiSearches(topics: Set<string>): string[] {
   return [...WIKI_BASE, ...(topics.has('fitness') ? WIKI_FIT : []), ...(topics.has('cyber') ? WIKI_CYBER : []), ...(topics.has('body') ? WIKI_BODY : []), ...(topics.has('game') ? WIKI_GAME : [])]
+}
+// Commons Featured pictures (hand-picked best photos): stunning stills as surprises.
+const STILL_BASE = ['galaxy', 'nebula', 'aurora', 'lightning', 'waterfall', 'volcano', 'coral reef', 'mountain', 'eagle', 'tiger', 'macro insect', 'night sky']
+const STILL_FIT = ['athlete', 'gymnast', 'climbing', 'cyclist', 'swimmer', 'skeleton', 'muscle']
+const STILL_CYBER = ['data center', 'circuit board', 'Enigma machine', 'supercomputer', 'fiber optic']
+const STILL_BODY = ['portrait woman', 'face', 'eye', 'smile']
+const STILL_GAME = ['chess', 'poker', 'stock exchange', 'auction', 'dice']
+export function stillSearches(topics: Set<string>): string[] {
+  return [...STILL_BASE, ...(topics.has('fitness') ? STILL_FIT : []), ...(topics.has('cyber') ? STILL_CYBER : []), ...(topics.has('body') ? STILL_BODY : []), ...(topics.has('game') ? STILL_GAME : [])]
 }
 /** Spicy (opt-in, Giphy's top rating R; Paul lifted the PG-13 cap 2026-11-30. Blurred until tapped). */
 export const SPICY_SEARCHES = ['sexy', 'flirty', 'flirt', 'wink', 'hot woman', 'sexy dance', 'bikini', 'fitness model', 'beach body', 'seductive', 'blow kiss', 'sexy workout']

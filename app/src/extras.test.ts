@@ -57,6 +57,8 @@ describe('extras between cards', () => {
     const s2 = both.filter((x) => x.kind === 'surprise')
     expect(new Set(s2.map((x) => x.surprise!.source))).toEqual(new Set(['giphy', 'wiki']))
     expect(s2.filter((x) => x.surprise!.spicy).every((x) => x.surprise!.source === 'giphy')).toBe(true)
+    const all = sprinkle(nextBatch(cards, 400, { rnd: seeded(7) }), fresh(), opts({ wow: [], wiki: ['heart'], stills: ['galaxy'] }))
+    expect(new Set(all.filter((x) => x.kind === 'surprise').map((x) => x.surprise!.source))).toEqual(new Set(['wiki', 'still']))
   })
 
   it('games need enough short cards; spot needs pictures', () => {

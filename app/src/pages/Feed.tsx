@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { db, updateCard } from '../db'
 import {
   animatedEmojiUrl, applySpin, comboMult, dailyDrop, DROP_SIZE, gamesFor, hash, levelOf, newBadges, nextBatch, openBox, posterOf, spin,
-  sprinkle, SPICY_SEARCHES, wikiSearches, wowSearches, XP, type CourseProg, type ExtrasState, type FeedItem, type Prize, type Spin,
+  sprinkle, SPICY_SEARCHES, stillSearches, wikiSearches, wowSearches, XP, type CourseProg, type ExtrasState, type FeedItem, type Prize, type Spin,
 } from '../feed'
 import { markFactSeen, nextFact, topicsFor, type Fact, type FactTopic } from '../facts'
 import { courseProgress } from '../achievements'
@@ -128,6 +128,7 @@ export default function Feed() {
       games: gamesFor(pool.current),
       wow: o.giphy ? wowSearches(o.topics) : [],
       wiki: wikiSearches(o.topics),
+      stills: stillSearches(o.topics),
       spicy: o.giphy && o.spicy ? SPICY_SEARCHES : [],
     })
     setItems((cur) => (reset ? full : [...cur, ...full]))
@@ -825,7 +826,7 @@ function FactItem({ fact, onRead, active }: { fact: Fact; onRead: () => void; ac
   )
 }
 
-function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen }: { query: string; spicy: boolean; source?: 'giphy' | 'wiki'; giphyKey: string; active: boolean; onOpen: () => void }) {
+function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen }: { query: string; spicy: boolean; source?: 'giphy' | 'wiki' | 'still'; giphyKey: string; active: boolean; onOpen: () => void }) {
   const [gif, setGif] = useState<{ url: string; credit: string } | null>(null)
   const url = gif?.url
   const [none, setNone] = useState(false)
@@ -835,8 +836,8 @@ function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen
     let live = true
     const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
     const load: Promise<{ url: string; credit: string }[]> =
-      source === 'wiki'
-        ? wikiGifSearch(query)
+      source === 'wiki' || source === 'still'
+        ? wikiGifSearch(query, source === 'still')
         : giphySearch(giphyKey, query, spicy ? 'r' : 'g').then((us) => us.map((u) => ({ url: u, credit: 'Powered by GIPHY' })))
     void load.then((xs) => {
       if (!live) return

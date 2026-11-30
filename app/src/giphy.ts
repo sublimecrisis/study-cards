@@ -33,13 +33,18 @@ export interface WikiGif { url: string; credit: string; page: string }
 const wikiCache = new Map<string, Promise<WikiGif[]>>()
 const OK_LICENSE = /^(cc0|public domain|pd|cc by(-sa)?)/i
 
-/** Animated GIFs from Wikimedia Commons (no key; CORS via origin=*), 330px standard thumbnails. */
-export function wikiGifSearch(q: string): Promise<WikiGif[]> {
-  let p = wikiCache.get(q)
+/**
+ * Wikimedia Commons (no key; CORS via origin=*): animated GIFs, or with `still` Commons' hand-picked
+ * Featured pictures. Standard-size thumbnails (330px GIFs, 640px stills).
+ */
+export function wikiGifSearch(q: string, still = false): Promise<WikiGif[]> {
+  const ck = `${still ? 's' : 'g'}|${q}`
+  let p = wikiCache.get(ck)
   if (!p) {
     const url = `https://commons.wikimedia.org/w/api.php?${new URLSearchParams({
       origin: '*', action: 'query', format: 'json', generator: 'search', gsrnamespace: '6',
-      gsrsearch: `${q} filemime:image/gif`, gsrlimit: '20', prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: '330',
+      gsrsearch: still ? `${q} incategory:"Featured_pictures_on_Wikimedia_Commons" filetype:bitmap` : `${q} filemime:image/gif`,
+      gsrlimit: '20', prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: still ? '640' : '330',
     })}`
     type Page = { title: string; imageinfo?: { thumburl?: string; descriptionurl?: string; size?: number; extmetadata?: Record<string, { value?: string }> }[] }
     p = fetch(url)
@@ -50,15 +55,15 @@ export function wikiGifSearch(q: string): Promise<WikiGif[]> {
           const md = ii?.extmetadata ?? {}
           const lic = (md.LicenseShortName?.value ?? '').replace(/<[^>]+>/g, '').trim()
           const artist = (md.Artist?.value ?? '').replace(/<[^>]+>/g, '').trim().slice(0, 40)
-          if (!ii?.thumburl || !OK_LICENSE.test(lic) || (ii.size ?? 0) > 15_000_000) return []
+          if (!ii?.thumburl || !OK_LICENSE.test(lic) || (!still && (ii.size ?? 0) > 15_000_000)) return []
           return [{ url: ii.thumburl.split('?')[0], credit: `${artist || 'Wikimedia Commons'} · ${lic}`, page: ii.descriptionurl ?? '' }]
         }),
       )
       .catch(() => {
-        wikiCache.delete(q)
+        wikiCache.delete(ck)
         return []
       })
-    wikiCache.set(q, p)
+    wikiCache.set(ck, p)
   }
   return p
 }
