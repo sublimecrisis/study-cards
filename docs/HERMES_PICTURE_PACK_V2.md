@@ -60,6 +60,9 @@ App rules (enforced in `app/src/picturePack.ts`):
 - If no picture clearly fits, **leave the card without one.** A wrong picture is worse than none.
 - **No text that gives away the answer**: no labels naming the term on the question side. Labels are fine when they explain (pictures go on the answer side).
 - **People:** no children, nothing sensitive or embarrassing, no identifiable private person in a bad light.
+- **Plenty of women (Paul asked, 2026-11-30):** when a card shows people doing something (training, coaching,
+  exercising, analysts at a SOC desk, negotiating, facial expressions), pick a woman doing it at least half the time.
+  Adults only, normal workout or work clothes, the activity must be the point of the picture. Pexels/Pixabay help here.
 - **Real photos** with drawing on top beat clip art; animations beat stills for Scroll.
 
 ## Resizing
