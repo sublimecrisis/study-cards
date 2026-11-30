@@ -13,7 +13,34 @@ export interface PackItem {
   author?: string
   license?: string
   source?: string
+  /** v2: the picture itself, embedded by Hermes (data:image/...;base64,...), so any source works. */
+  image_data?: string
+  provider?: 'wikimedia' | 'openverse' | 'openstax' | 'pexels' | 'pixabay' | string
+  /** v2: replace this card's current pack picture (one you flagged as a bad match). */
+  replace?: boolean
 }
+
+const DATA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+export const MAX_EMBED_BYTES = 4_000_000
+
+/** Decode an embedded picture; throws on anything that isn't a small jpeg/png/webp/gif. */
+export function decodeImageData(data: string): Blob {
+  const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/.exec(data)
+  if (!m || !DATA_TYPES.includes(m[1])) throw new Error('not an allowed picture type')
+  const b64 = m[2].replace(/\s/g, '')
+  const size = Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0)
+  if (size > MAX_EMBED_BYTES) throw new Error('picture is too large')
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: m[1] })
+}
+
+/** Credit links must be https; anything else is kept as text only. */
+export const safeSource = (u = '') => (/^https:\/\/[^\s]+$/i.test(u) ? u : '')
+
+/** A pack may only replace a picture that came from a pack (never one you added yourself). */
+export const packPicture = (c: Pick<Card, 'defImage' | 'imageCredit'>) => !!c.defImage && !!c.imageCredit
 
 /** Cards as Hermes needs them: ids so the pack can come back to the right card. */
 export async function exportForHermes(): Promise<string> {
@@ -81,14 +108,14 @@ async function keepOrShrink(blob: Blob): Promise<Blob> {
   return shrinkImage(new File([blob], 'pic', { type: blob.type }), 800)
 }
 
-export interface PackResult { captions: number; pictures: number; skipped: number; failed: number; missing: number }
+export interface PackResult { captions: number; pictures: number; replaced: number; skipped: number; failed: number; missing: number }
 
 /**
  * Apply a pack: save captions, and download + attach pictures to cards that have none
  * (a card's own picture is never replaced). Images go to the answer side.
  */
 export async function importPack(items: PackItem[], onProgress?: (done: number, total: number) => void): Promise<PackResult> {
-  const r: PackResult = { captions: 0, pictures: 0, skipped: 0, failed: 0, missing: 0 }
+  const r: PackResult = { captions: 0, pictures: 0, replaced: 0, skipped: 0, failed: 0, missing: 0 }
   let n = 0
   const find = matcher(await db.cards.toArray())
   const fetched = new Map<string, string>() // image url -> stored image id (twins share one download)
@@ -105,24 +132,32 @@ export async function importPack(items: PackItem[], onProgress?: (done: number, 
         await updateCard(card.id, { feedCaption: caption })
         r.captions++
       }
-      if (!it.image_url) continue
-      if (card.termImage || card.defImage || card.occlusion || !allowedImageUrl(it.image_url)) {
+      if (!it.image_url && !it.image_data) continue
+      const replacing = !!it.replace && packPicture(card) && !card.termImage
+      if (((card.termImage || card.defImage) && !replacing) || card.occlusion || (!it.image_data && !allowedImageUrl(it.image_url!))) {
         r.skipped++
         continue
       }
       try {
-        let id = fetched.get(it.image_url)
+        const key = it.image_data ? `data:${it.source}|${it.image_data.length}|${it.image_data.slice(-64)}` : it.image_url!
+        let id = fetched.get(key)
         if (!id) {
-          const res = await fetch(it.image_url)
-          if (!res.ok) throw new Error(String(res.status))
-          const blob = await res.blob()
+          let blob: Blob
+          if (it.image_data) blob = decodeImageData(it.image_data)
+          else {
+            const res = await fetch(it.image_url!)
+            if (!res.ok) throw new Error(String(res.status))
+            blob = await res.blob()
+          }
           id = await addImage(await keepOrShrink(blob))
-          fetched.set(it.image_url, id)
+          fetched.set(key, id)
         }
+        const by = it.provider && !/wikimedia/i.test(it.provider) ? ` · ${it.provider[0].toUpperCase()}${it.provider.slice(1)}` : ''
         await updateCard(card.id, {
           defImage: id,
-          imageCredit: { author: it.author || 'Wikimedia Commons', license: it.license || '', source: it.source || it.image_url },
+          imageCredit: { author: (it.author || 'Wikimedia Commons') + by, license: it.license || '', source: safeSource(it.source || it.image_url) },
         })
+        if (replacing) r.replaced++
         r.pictures++
       } catch {
         r.failed++

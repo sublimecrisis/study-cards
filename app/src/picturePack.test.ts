@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedImageUrl, keepAsIs, matcher, parsePack } from './picturePack'
+import { allowedImageUrl, decodeImageData, keepAsIs, matcher, MAX_EMBED_BYTES, packPicture, parsePack, safeSource } from './picturePack'
 import type { Card } from './types'
 
 const card = (id: string, term: string, definition: string, extra: Partial<Card> = {}): Card => ({
@@ -51,5 +51,31 @@ describe('animated GIFs', () => {
     expect(keepAsIs({ type: 'image/gif', size: 900_000 })).toBe(true)
     expect(keepAsIs({ type: 'image/gif', size: 9_000_000 })).toBe(false)
     expect(keepAsIs({ type: 'image/jpeg', size: 100_000 })).toBe(false)
+  })
+})
+
+describe('picture packs v2 (embedded pictures)', () => {
+  const png1x1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  it('accepts a small embedded jpeg/png/webp/gif', () => {
+    const b = decodeImageData(png1x1)
+    expect(b.type).toBe('image/png')
+    expect(b.size).toBe(70)
+  })
+  it('rejects other types and anything too large', () => {
+    expect(() => decodeImageData('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=')).toThrow()
+    expect(() => decodeImageData('data:text/html;base64,PGI+aGk8L2I+')).toThrow()
+    expect(() => decodeImageData('https://upload.wikimedia.org/x.png')).toThrow()
+    expect(() => decodeImageData('data:image/gif;base64,' + 'A'.repeat(Math.ceil((MAX_EMBED_BYTES + 10) / 3) * 4))).toThrow(/too large/)
+  })
+  it('keeps only https credit links', () => {
+    expect(safeSource('https://commons.wikimedia.org/wiki/File:X.gif')).toBe('https://commons.wikimedia.org/wiki/File:X.gif')
+    expect(safeSource('http://example.com')).toBe('')
+    expect(safeSource('javascript:alert(1)')).toBe('')
+    expect(safeSource(undefined)).toBe('')
+  })
+  it('only pack pictures can be replaced, never your own', () => {
+    expect(packPicture({ defImage: 'img', imageCredit: { author: 'a', license: 'CC BY', source: '' } })).toBe(true)
+    expect(packPicture({ defImage: 'img', imageCredit: null })).toBe(false)
+    expect(packPicture({ defImage: null, imageCredit: null })).toBe(false)
   })
 })

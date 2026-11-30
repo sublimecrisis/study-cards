@@ -1,3 +1,4 @@
+import { safeSource } from '../picturePack'
 import CardTools from '../CardTools'
 import HookPanel from '../HookPanel'
 import { ChapterChip, useChapter } from '../chapters'
@@ -41,11 +42,14 @@ export function Side({ card, side, revealed }: { card: Card; side: 'term' | 'def
       ) : (
         <CardImage id={side === 'term' ? card.termImage : card.defImage} className="face-img" />
       )}
-      {side === 'definition' && card.defImage && card.imageCredit && (
-        <a className="img-credit" href={card.imageCredit.source} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-          📷 {card.imageCredit.author} · {card.imageCredit.license}
-        </a>
-      )}
+      {side === 'definition' && card.defImage && card.imageCredit &&
+        (safeSource(card.imageCredit.source) ? (
+          <a className="img-credit" href={safeSource(card.imageCredit.source)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+            📷 {card.imageCredit.author} · {card.imageCredit.license}
+          </a>
+        ) : (
+          <span className="img-credit">📷 {card.imageCredit.author} · {card.imageCredit.license}</span>
+        ))}
       {side === 'definition' && card.notes && <RichText className="notes" text={card.notes} />}
     </div>
   )
