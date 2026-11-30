@@ -89,3 +89,12 @@ Wikimedia returns **HTTP 429** after a burst of requests, and large originals (1
 - **Pace yourself:** about 1 request per second. On a 429, honour `Retry-After` (or wait 30 s, 60 s, 120 s), then retry at most 4 times.
 - **Prefer thumbnails:** download `thumburl` (request `iiurlwidth=1000`; for a GIF, `iiurlwidth=300` gives an animated thumbnail) instead of the full original.
 - **Spread searches** across OpenStax, Openverse, Pexels and Pixabay so no single site gets hammered. Cache what you've already fetched between runs.
+
+## Next jobs for the Mac mini (queued 2026-11-30)
+1. **Install this v2 skill** and add the Pexels and Pixabay keys (see the top of this file).
+2. **Picture pass for the other courses**, one pack per course, NASM-style quality bar:
+   - CompTIA CySA+: diagrams of concepts (network, SIEM, kill chain, CVSS) rather than stock "hacker" photos.
+   - Body Language & Micro Expressions: real photos of people showing the cue (Pexels and Pixabay are strong here). The cue must actually be visible.
+   - Game Theory: real-world scenes (auctions, negotiations, traffic, sports) plus the existing drawn payoff tables.
+3. **Fix Paul's flagged Scroll cards:** a better picture or GIF with `replace: true`.
+4. **Muscle gallery:** done from the MacBook on 2026-11-30 (NASM CPT7 → "Muscle gallery" set). Only add pictures for muscles that still have none.
