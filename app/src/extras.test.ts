@@ -30,6 +30,15 @@ describe('extras between cards', () => {
     expect(new Set(out.map((x) => x.key)).size).toBe(out.length)
   })
 
+  it('about two in three games are speed rounds', () => {
+    const out = sprinkle(nextBatch(cards, 2000, { rnd: seeded(9) }), fresh(), opts({ rnd: seeded(11) }))
+    const games = out.filter((x) => x.kind === 'game')
+    const speed = games.filter((x) => x.game === 'speed').length / games.length
+    expect(games.length).toBeGreaterThan(60)
+    expect(speed).toBeGreaterThan(0.55)
+    expect(speed).toBeLessThan(0.8)
+  })
+
   it('no Giphy key = no surprises; spicy only when switched on', () => {
     const none = sprinkle(nextBatch(cards, 120, { rnd: seeded(2) }), fresh(), opts({ wow: [], spicy: [] }))
     expect(none.some((x) => x.kind === 'surprise')).toBe(false)

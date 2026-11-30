@@ -111,8 +111,8 @@ export interface ExtrasOpts {
   rnd?: () => number
 }
 
-/** Gaps between extras (items): a fact every 7–10, a surprise every 14–22, a game every 25–35. */
-export const GAPS = { fact: [7, 10], surprise: [14, 22], game: [25, 35] } as const
+/** Gaps between extras (items): a fact every 7–10, a surprise every 14–22, a game every 18–26. */
+export const GAPS = { fact: [7, 10], surprise: [14, 22], game: [18, 26] } as const
 const due = (since: number, [lo, hi]: readonly [number, number], rnd: () => number) => since >= lo + Math.floor(rnd() * (hi - lo + 1))
 
 /**
@@ -130,7 +130,9 @@ export function sprinkle(batch: FeedItem[], st: ExtrasState, o: ExtrasOpts): Fee
     if (it.kind !== 'reel') continue
     const card = it.card
     if (o.games.length && due(st.sinceGame, GAPS.game, rnd)) {
-      out.push({ key: `x${st.seq++}-game`, kind: 'game', card, game: o.games[Math.floor(rnd() * o.games.length)] })
+      // Speed rounds are the favourite (and count toward the schedule): half of all games.
+      const game = o.games.includes('speed') && rnd() < 0.5 ? 'speed' : o.games[Math.floor(rnd() * o.games.length)]
+      out.push({ key: `x${st.seq++}-game`, kind: 'game', card, game })
       st.sinceGame = 0
     } else if ((o.wow.length || o.spicy.length) && due(st.sinceSurprise, GAPS.surprise, rnd)) {
       const spicy = o.spicy.length > 0 && (!o.wow.length || rnd() < 0.5)
