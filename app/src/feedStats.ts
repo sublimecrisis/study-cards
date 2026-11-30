@@ -16,8 +16,14 @@ export interface FeedStats {
   dropDone: number
   /** Today's drop, fixed when first opened (answers change card weights during the day). */
   dropIds: string[]
+  /** Extras between cards: facts read, mini-games played / won / perfect, surprises opened. */
+  facts: number
+  games: number
+  gameWins: number
+  perfect: number
+  surprises: number
 }
-const EMPTY: FeedStats = { xp: 0, bestCombo: 0, day: '', dayXp: 0, boxes: 0, drops: 0, rematches: 0, golden: 0, badges: [], dropDay: '', dropDone: 0, dropIds: [] }
+const EMPTY: FeedStats = { xp: 0, bestCombo: 0, day: '', dayXp: 0, boxes: 0, drops: 0, rematches: 0, golden: 0, badges: [], dropDay: '', dropDone: 0, dropIds: [], facts: 0, games: 0, gameWins: 0, perfect: 0, surprises: 0 }
 export const today = () => new Date().toLocaleDateString('en-CA') // local YYYY-MM-DD
 
 export async function loadStats(): Promise<FeedStats> {

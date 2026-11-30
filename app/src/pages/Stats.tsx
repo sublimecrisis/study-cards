@@ -8,7 +8,8 @@ import { startOfDay, statusOf } from '../srs'
 import { loadDayStats, studied } from '../stats'
 import type { BlockSummary } from '../focus'
 import { activePairs, loadPairs } from '../confusions'
-import { BADGES, levelOf } from '../feed'
+import { BADGES, courseBadges, levelOf, type Badge, type Progress } from '../feed'
+import { courseProgress } from '../achievements'
 import { loadStats } from '../feedStats'
 
 const DAY = 86_400_000
@@ -16,34 +17,50 @@ const short = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
 function Badges() {
-  const f = useLiveQuery(async () => ({ ...(await loadStats()), streak: (await loadDayStats()).streak }))
+  const f = useLiveQuery(async () => ({ ...(await loadStats()), streak: (await loadDayStats()).streak, ...(await courseProgress()) }))
   if (!f) return null
   const lv = levelOf(f.xp)
+  const grid = (list: Badge[]) => (
+    <div className="badge-grid">
+      {list.map((b) => {
+        const got = f.badges.includes(b.id)
+        const n = Math.min(b.goal, b.have(f as Progress))
+        return (
+          <div key={b.id} className={`sbadge ${got ? 'got' : ''}`} title={b.desc}>
+            <span className="sbadge-icon">{b.icon}</span>
+            <b>{b.name}</b>
+            <span className="muted small">{b.desc}</span>
+            {!got && (
+              <>
+                <span className="mini-bar sbadge-bar"><span style={{ width: `${(n / b.goal) * 100}%` }} /></span>
+                <span className="muted small">{n.toLocaleString()} / {b.goal.toLocaleString()}</span>
+              </>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+  const byCourse = Object.entries(f.courses).filter(([, c]) => c.total > 0)
+  const owned = (list: Badge[]) => list.filter((b) => f.badges.includes(b.id)).length
   return (
     <section className="panel">
-      <h2>Scroll badges</h2>
+      <h2>Badges</h2>
       <p className="muted small">
-        Level {lv.level} · {f.xp} XP · best combo {f.bestCombo} · {f.boxes} mystery boxes · {f.drops} Daily Drops
+        Level {lv.level} · {f.xp} XP · best combo {f.bestCombo} · {f.boxes} mystery boxes · {f.drops} Daily Drops · {f.gameWins} games won · {f.facts} facts
       </p>
-      <div className="badge-grid">
-        {BADGES.map((b) => {
-          const got = f.badges.includes(b.id)
-          const n = Math.min(b.goal, b.have(f))
-          return (
-            <div key={b.id} className={`sbadge ${got ? 'got' : ''}`} title={b.desc}>
-              <span className="sbadge-icon">{b.icon}</span>
-              <b>{b.name}</b>
-              <span className="muted small">{b.desc}</span>
-              {!got && (
-                <>
-                  <span className="mini-bar sbadge-bar"><span style={{ width: `${(n / b.goal) * 100}%` }} /></span>
-                  <span className="muted small">{n} / {b.goal}</span>
-                </>
-              )}
-            </div>
-          )
-        })}
-      </div>
+      <h3 className="badge-head">Scroll · {owned(BADGES)} / {BADGES.length}</h3>
+      {grid(BADGES)}
+      {byCourse.map(([id, c]) => {
+        const list = courseBadges({ [id]: c })
+        return (
+          <div key={id}>
+            <h3 className="badge-head">{c.name} · {owned(list)} / {list.length}</h3>
+            {grid(list)}
+          </div>
+        )
+      })}
+      <p className="muted small">Course badges unlock the next time you open Scroll.</p>
     </section>
   )
 }

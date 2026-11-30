@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { updateCard } from '../db'
+import { db, updateCard } from '../db'
 import {
-  animatedEmojiUrl, applySpin, comboMult, dailyDrop, DROP_SIZE, hash, levelOf, newBadges, nextBatch, openBox, posterOf, spin, XP,
-  type FeedItem, type Prize, type Spin,
+  animatedEmojiUrl, applySpin, comboMult, dailyDrop, DROP_SIZE, gamesFor, hash, levelOf, newBadges, nextBatch, openBox, posterOf, spin,
+  sprinkle, SPICY_SEARCHES, wowSearches, XP, type CourseProg, type ExtrasState, type FeedItem, type Prize, type Spin,
 } from '../feed'
+import { markFactSeen, nextFact, topicsFor, type Fact, type FactTopic } from '../facts'
+import { courseProgress } from '../achievements'
+import MiniGame from '../MiniGame'
 import { statusOf } from '../srs'
 import QuestionView from '../QuestionView'
 import { makeQuestion, type Question } from '../quizgen'
@@ -76,6 +79,10 @@ export default function Feed() {
   const [streak, setStreak] = useState(0)
   const [autoplay, setAutoplay] = useState(() => readPref('study-cards:autoplay'))
   const [dropLeft, setDropLeft] = useState(0)
+  const [prog, setProg] = useState<{ courses: Record<string, CourseProg>; setsCleared: number } | null>(null)
+  const extras = useRef<ExtrasState>({ sinceFact: 3, sinceGame: 10, sinceSurprise: 4, seq: 0 })
+  const extraOpts = useRef<{ topics: Set<FactTopic>; giphy: boolean; spicy: boolean }>({ topics: new Set(), giphy: false, spicy: false })
+  const answeredCount = useRef(0)
   const skips = useRef(loadSkips())
   const revealed = useRef(new Set<string>())
   const shownAt = useRef(Date.now())
@@ -115,14 +122,22 @@ export default function Feed() {
       recent.current.push(it.card.id)
     }
     recent.current = recent.current.slice(-Math.max(10, Math.floor(pool.current.length * 0.6)))
-    setItems((cur) => (reset ? batch : [...cur, ...batch]))
+    const o = extraOpts.current
+    const full = sprinkle(batch, extras.current, {
+      fact: () => nextFact(o.topics),
+      games: gamesFor(pool.current),
+      wow: o.giphy ? wowSearches(o.topics) : [],
+      spicy: o.giphy && o.spicy ? SPICY_SEARCHES : [],
+    })
+    setItems((cur) => (reset ? full : [...cur, ...full]))
   }, [])
 
   useEffect(() => {
     ;(async () => {
-      const [{ cards, sets, label }, pools, twins, st, settings, day] = await Promise.all([
-        loadScope(scope), loadCoursePools(), twinIndex(), loadStats(), getSettings(), loadDayStats(),
+      const [{ cards, sets, label }, pools, twins, st, settings, day, courseList] = await Promise.all([
+        loadScope(scope), loadCoursePools(), twinIndex(), loadStats(), getSettings(), loadDayStats(), db.courses.toArray(),
       ])
+      const courseNameOf = new Map(courseList.map((c) => [c.id, c.name]))
       const once = oncePerConcept(cards, twins.group)
       poolOf.current = pools
       pool.current = once
@@ -132,6 +147,9 @@ export default function Feed() {
       setStats(st)
       setGiphyKey(settings.giphyKey)
       setStreak(day.streak)
+      const courseNames = [...new Set([...sets.values()].map((x) => x.courseId))].map((id) => courseNameOf.get(id) ?? '')
+      extraOpts.current = { topics: topicsFor(courseNames), giphy: !!settings.giphyKey, spicy: !!settings.spicy }
+      void courseProgress().then(setProg)
       if (dropMode) {
         // Daily Drop: today's 10 cards as quizzes, minus the ones already answered today.
         const byId = new Map(once.map((c) => [c.id, c]))
@@ -243,7 +261,7 @@ export default function Feed() {
     if (answered.current.has(it.key)) return
     const ok = correct && !guessed
     answered.current.set(it.key, ok)
-    void recordOutcome(it.card, correct, 'quiz', ms, guessed, takeSpent())
+    void recordOutcome(it.card, correct, 'quiz', ms, guessed, takeSpent()).then(bumpProgress)
     if (dropMode) {
       const leftNow = dropLeft - 1
       setDropLeft(leftNow)
@@ -296,6 +314,18 @@ export default function Feed() {
     setTimeout(() => scrollTo(idx + 1), 250)
   }
 
+  // Course badges: recount course progress every 10 answers (cards move to Familiar as you go).
+  const bumpProgress = () => {
+    if (++answeredCount.current % 10 === 0) void courseProgress().then(setProg)
+  }
+  const bump = (k: 'facts' | 'games' | 'gameWins' | 'perfect' | 'surprises') =>
+    setStats((s) => {
+      if (!s) return s
+      const next = { ...s, [k]: (s[k] ?? 0) + 1 }
+      void saveStats(next)
+      return next
+    })
+
   const onPrize = (idx: number) => (p: Prize) => {
     setStats((s) => {
       if (!s) return s
@@ -319,13 +349,13 @@ export default function Feed() {
   // Badges: check whenever the numbers change.
   useEffect(() => {
     if (!stats) return
-    const got = newBadges({ ...stats, streak }, stats.badges)
+    const got = newBadges({ ...stats, streak, ...(prog ?? {}) }, stats.badges)
     if (!got.length) return
     const next = { ...stats, badges: [...stats.badges, ...got.map((b) => b.id)] }
     setStats(next)
     void saveStats(next)
     setTimeout(() => flash(`🏅 Badge: ${got[0].icon} ${got[0].name}${got.length > 1 ? ` +${got.length - 1}` : ''}`), 900)
-  }, [stats, streak])
+  }, [stats, streak, prog])
 
   // Autoplay: reels reveal, then the feed moves on by itself; boxes open themselves; quizzes wait for you.
   useEffect(() => {
@@ -335,7 +365,7 @@ export default function Feed() {
       /* fine */
     }
     const it = items[active]
-    if (!autoplay || !it || it.kind === 'quiz') return
+    if (!autoplay || !it || it.kind === 'quiz' || it.kind === 'game' || (it.kind === 'surprise' && it.surprise?.spicy)) return
     const t = setTimeout(() => scrollTo(active + 1), it.kind === 'box' ? 4000 : NEXT_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -420,7 +450,7 @@ export default function Feed() {
                   if (rated.current.has(it.key)) return
                   rated.current.set(it.key, knew)
                   const spent = takeSpent()
-                  void recordOutcome(it.card, knew, 'quiz', Math.min(spent, 120_000), false, spent)
+                  void recordOutcome(it.card, knew, 'quiz', Math.min(spent, 120_000), false, spent).then(bumpProgress)
                   gain(knew ? XP.view * 3 : XP.view)
                   setTimeout(() => scrollTo(idx + 1), 350)
                 }}
@@ -428,6 +458,49 @@ export default function Feed() {
               />
             ) : it.kind === 'box' ? (
               <MysteryBox auto={autoplay && idx === active} onOpen={onPrize(idx)} />
+            ) : it.kind === 'fact' && it.fact ? (
+              <FactItem
+                fact={it.fact}
+                onRead={() => {
+                  if (viewed.current.has(it.key)) return
+                  viewed.current.add(it.key)
+                  markFactSeen(it.fact!.id)
+                  bump('facts')
+                  gain(3, '💡 Did you know')
+                }}
+                active={idx === active}
+              />
+            ) : it.kind === 'surprise' && it.surprise ? (
+              <SurpriseItem
+                query={it.surprise.query}
+                spicy={it.surprise.spicy}
+                giphyKey={giphyKey}
+                active={Math.abs(idx - active) <= 1}
+                onOpen={() => {
+                  if (viewed.current.has(it.key)) return
+                  viewed.current.add(it.key)
+                  bump('surprises')
+                  gain(5, it.surprise!.spicy ? '🌶 Spicy' : '🎢 Surprise')
+                }}
+              />
+            ) : it.kind === 'game' && it.game ? (
+              idx === active || answered.current.has(it.key) ? (
+                <MiniGame
+                  kind={it.game}
+                  cards={pool.current}
+                  done={answered.current.get(it.key)}
+                  onDone={(won, perfect, xp) => {
+                    if (answered.current.has(it.key)) return
+                    answered.current.set(it.key, won)
+                    bump('games')
+                    if (won) bump('gameWins')
+                    if (perfect) bump('perfect')
+                    gain(xp, won ? (perfect ? '💎 Perfect game' : '🕹️ Game won') : '🎮 Good try', false)
+                  }}
+                />
+              ) : (
+                <div className="feed-quiz-teaser">🕹️ Mini-game</div>
+              )
             ) : Math.abs(idx - active) <= 0 && poolOf.current ? (
               <QuizItem card={it.card} pool={poolOf.current(it.card)} golden={it.golden} rematch={it.rematch} done={answered.current.get(it.key)} onAnswer={onAnswer(it, idx)} />
             ) : (
@@ -727,6 +800,58 @@ function QuizItem({ card, pool, golden, rematch, done, onAnswer }: {
         {golden ? '🌟 Golden quiz · 3× XP' : rematch ? '🥊 Rematch · you missed this one' : '🧠 Quiz · counts toward your schedule'}
       </span>
       <QuestionView q={q} onAnswer={onAnswer} />
+    </div>
+  )
+}
+
+function FactItem({ fact, onRead, active }: { fact: Fact; onRead: () => void; active: boolean }) {
+  const [shown, setShown] = useState(!fact.q)
+  useEffect(() => {
+    if (active && shown) onRead()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, shown])
+  return (
+    <div className="feed-fact" onClick={() => setShown(true)}>
+      <span className="feed-fact-tag">{fact.q ? '❓ Trivia' : '💡 Did you know?'}</span>
+      {fact.q && <h2>{fact.q}</h2>}
+      {shown ? <p className="feed-fact-a">{fact.a}</p> : <p className="reel-hint">Tap for the answer</p>}
+    </div>
+  )
+}
+
+function SurpriseItem({ query, spicy, giphyKey, active, onOpen }: { query: string; spicy: boolean; giphyKey: string; active: boolean; onOpen: () => void }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [none, setNone] = useState(false)
+  const [peek, setPeek] = useState(!spicy)
+  useEffect(() => {
+    if (!active || url || none) return
+    let live = true
+    void giphySearch(giphyKey, query, spicy ? 'pg-13' : 'g').then((urls) => {
+      if (!live) return
+      if (urls.length) setUrl(urls[Math.floor(Math.random() * urls.length)])
+      else setNone(true)
+    })
+    return () => {
+      live = false
+    }
+  }, [active, url, none, giphyKey, query, spicy])
+  useEffect(() => {
+    if (active && peek && url) onOpen()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, peek, url])
+  if (none) return <div className="feed-quiz-teaser">🎢 Surprise didn't load · swipe on</div>
+  return (
+    <div className={`feed-surprise ${spicy ? 'spicy' : ''}`} onClick={() => setPeek(true)}>
+      <span className="feed-fact-tag">{spicy ? '🌶 Spicy surprise' : '🎢 Surprise'}</span>
+      {url ? (
+        <figure className={peek ? '' : 'blurred'}>
+          <img src={url} alt="" />
+          <figcaption>Powered by GIPHY</figcaption>
+        </figure>
+      ) : (
+        <div className="feed-surprise-wait">…</div>
+      )}
+      {!peek && <span className="feed-surprise-peek">Tap to peek 👀</span>}
     </div>
   )
 }

@@ -7,11 +7,11 @@ const cache = new Map<string, Promise<string[]>>()
 
 interface GiphyResult { images?: { fixed_height?: { webp?: string; url?: string } } }
 
-export function giphySearch(key: string, q: string): Promise<string[]> {
-  const k = `${key}|${q}`
+export function giphySearch(key: string, q: string, rating: 'g' | 'pg-13' = 'g'): Promise<string[]> {
+  const k = `${key}|${q}|${rating}`
   let p = cache.get(k)
   if (!p) {
-    const url = `https://api.giphy.com/v1/gifs/search?${new URLSearchParams({ api_key: key, q, limit: '25', rating: 'g', lang: 'en' })}`
+    const url = `https://api.giphy.com/v1/gifs/search?${new URLSearchParams({ api_key: key, q, limit: '25', rating, lang: 'en' })}`
     p = fetch(url)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((j: { data?: GiphyResult[] }) =>

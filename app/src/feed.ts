@@ -1,3 +1,4 @@
+import type { Fact } from './facts'
 import { isDue, statusOf } from './srs'
 import type { Card } from './types'
 
@@ -8,8 +9,13 @@ import type { Card } from './types'
  */
 export type FeedItem = {
   key: string
-  kind: 'reel' | 'quiz' | 'box'
+  kind: 'reel' | 'quiz' | 'box' | 'fact' | 'game' | 'surprise'
+  /** The card behind the item (for fact/game/surprise: just a card from the pool, not shown). */
   card: Card
+  fact?: Fact
+  game?: GameKind
+  /** Surprise: a GIF search, and whether it's a 🌶 spicy one (blurred until tapped). */
+  surprise?: { query: string; spicy: boolean }
   /** Quiz worth 3× XP (a random surprise). */
   golden?: boolean
   /** Quiz brought back because you missed this card a few items ago. */
@@ -88,6 +94,94 @@ export function nextBatch(
   }
   return out
 }
+
+// ---- extras between cards: facts, mini-games, surprises ----
+
+export type GameKind = 'match' | 'speed' | 'spot'
+
+export interface ExtrasState { sinceFact: number; sinceGame: number; sinceSurprise: number; seq: number }
+export interface ExtrasOpts {
+  fact: () => Fact
+  /** Games this pool can run (spot needs 4+ picture cards, the others 4+ short cards). */
+  games: GameKind[]
+  /** Surprise GIF searches; empty = no surprises (no Giphy key). */
+  wow: string[]
+  /** Spicy searches; empty = off (the setting). */
+  spicy: string[]
+  rnd?: () => number
+}
+
+/** Gaps between extras (items): a fact every 7–10, a surprise every 14–22, a game every 25–35. */
+export const GAPS = { fact: [7, 10], surprise: [14, 22], game: [25, 35] } as const
+const due = (since: number, [lo, hi]: readonly [number, number], rnd: () => number) => since >= lo + Math.floor(rnd() * (hi - lo + 1))
+
+/**
+ * Drops facts, mini-games and surprises in between the cards of a batch, always right after a
+ * reel (never two extras in a row). `st` carries the gaps across batches.
+ */
+export function sprinkle(batch: FeedItem[], st: ExtrasState, o: ExtrasOpts): FeedItem[] {
+  const rnd = o.rnd ?? Math.random
+  const out: FeedItem[] = []
+  for (const it of batch) {
+    out.push(it)
+    st.sinceFact++
+    st.sinceGame++
+    st.sinceSurprise++
+    if (it.kind !== 'reel') continue
+    const card = it.card
+    if (o.games.length && due(st.sinceGame, GAPS.game, rnd)) {
+      out.push({ key: `x${st.seq++}-game`, kind: 'game', card, game: o.games[Math.floor(rnd() * o.games.length)] })
+      st.sinceGame = 0
+    } else if ((o.wow.length || o.spicy.length) && due(st.sinceSurprise, GAPS.surprise, rnd)) {
+      const spicy = o.spicy.length > 0 && (!o.wow.length || rnd() < 0.5)
+      const list = spicy ? o.spicy : o.wow
+      out.push({ key: `x${st.seq++}-surprise`, kind: 'surprise', card, surprise: { query: list[Math.floor(rnd() * list.length)], spicy } })
+      st.sinceSurprise = 0
+    } else if (due(st.sinceFact, GAPS.fact, rnd)) {
+      out.push({ key: `x${st.seq++}-fact`, kind: 'fact', card, fact: o.fact() })
+      st.sinceFact = 0
+    }
+  }
+  return out
+}
+
+/** Short enough to fit on a game tile. */
+export const shortCard = (c: Card) => !c.drill && !c.occlusion && c.term.length <= 40 && c.definition.length <= 80 && !/[$\\]/.test(c.term + c.definition)
+
+/** Which mini-games a pool of cards can run. */
+export function gamesFor(cards: Card[]): GameKind[] {
+  const g: GameKind[] = []
+  const short = cards.filter(shortCard)
+  if (new Set(short.map((c) => c.term)).size >= 6) g.push('match', 'speed')
+  if (cards.filter((c) => (c.defImage || c.termImage) && !c.occlusion).length >= 6) g.push('spot')
+  return g
+}
+
+/** `n` random cards with different terms. */
+export function sample(cards: Card[], n: number, rnd = Math.random): Card[] {
+  const left = [...cards]
+  const out: Card[] = []
+  const terms = new Set<string>()
+  while (out.length < n && left.length) {
+    const c = left.splice(Math.floor(rnd() * left.length), 1)[0]
+    if (terms.has(c.term.toLowerCase())) continue
+    terms.add(c.term.toLowerCase())
+    out.push(c)
+  }
+  return out
+}
+
+// Surprise GIF searches. "Wow" ones lean towards the courses; plenty feature women.
+const WOW_BASE = ['mind blown', 'nature is amazing', 'oddly satisfying', 'amazing skills', 'wow', 'incredible', 'optical illusion']
+const WOW_FIT = ['parkour', 'female gymnast', 'woman deadlift', 'strongman', 'woman rock climbing', 'female boxer', 'calisthenics', 'woman sprinter', 'slackline', 'aerial silks', 'olympic weightlifting woman', 'surfing']
+const WOW_CYBER = ['hacker', 'matrix code', 'cyber security', 'robot', 'hacking']
+const WOW_BODY = ['side eye', 'poker face', 'suspicious', 'eye roll', 'raised eyebrow']
+const WOW_GAME = ['chess', 'poker', 'checkmate', 'auction', 'negotiation']
+export function wowSearches(topics: Set<string>): string[] {
+  return [...WOW_BASE, ...(topics.has('fitness') ? WOW_FIT : []), ...(topics.has('cyber') ? WOW_CYBER : []), ...(topics.has('body') ? WOW_BODY : []), ...(topics.has('game') ? WOW_GAME : [])]
+}
+/** Spicy (opt-in, Giphy PG-13: suggestive, never nudity). */
+export const SPICY_SEARCHES = ['sexy', 'flirty', 'flirt', 'wink', 'hot woman', 'sexy dance', 'bikini', 'fitness model', 'beach body', 'seductive', 'blow kiss', 'sexy workout']
 
 // ---- XP, levels, combo ----
 
@@ -184,6 +278,7 @@ const TOPICS: [RegExp, string, string][] = [
   [/\b(business|sales|market|career|liabilit|insurance)/, '🤝', 'business deal'],
   [/\b(assess|test|measure|bmi|body comp)/, '📊', 'measuring'],
 ]
+const WOMEN_TOO = new Set(['cardio workout', 'deep breath', 'healthy food', 'drink water', 'stretching', 'balance', 'sprint', 'workout', 'bad posture', 'personal trainer', 'measuring'])
 const FALLBACK: [string, string][] = [['✨', 'mind blown'], ['💡', 'idea'], ['📚', 'studying'], ['🎯', 'nailed it'], ['🤯', 'mind blown']]
 
 /** Google's Noto animated emoji (CC BY 4.0), e.g. https://fonts.gstatic.com/s/e/notoemoji/latest/1f9e0/512.webp */
@@ -201,7 +296,9 @@ export function posterOf(c: Pick<Card, 'term' | 'definition' | 'setId'>, setName
   const [from, to] = POSTER_PALETTES[hash(c.setId) % POSTER_PALETTES.length]
   const text = `${c.term} ${c.definition} ${setName}`.toLowerCase()
   const t = TOPICS.find(([re]) => re.test(text))
-  const [emoji, gifQuery] = t ? [t[1], t[2]] : FALLBACK[hash(c.term) % FALLBACK.length]
+  const [emoji, q] = t ? [t[1], t[2]] : FALLBACK[hash(c.term) % FALLBACK.length]
+  // Half the fitness GIFs search for women doing it (Giphy's defaults skew male).
+  const gifQuery = WOMEN_TOO.has(q) && hash(`${c.term}|w`) % 2 === 0 ? `woman ${q}` : q
   // About one card in three gets a GIF (when a Giphy key is set); the rest get the moving emoji.
   return { from, to, emoji, gifQuery, gif: hash(`${c.term}|gif`) % 3 === 0, angle: 120 + (hash(c.term) % 90) }
 }
@@ -270,7 +367,17 @@ export interface Progress {
   drops: number
   rematches: number
   golden: number
+  facts?: number
+  games?: number
+  gameWins?: number
+  perfect?: number
+  surprises?: number
+  /** Per course: cards known (Familiar/Mastered), all cards, and the same for its exam set. */
+  courses?: Record<string, CourseProg>
+  /** Sets (5+ cards) where every card is Familiar or Mastered. */
+  setsCleared?: number
 }
+export interface CourseProg { name: string; known: number; total: number; examKnown: number; examTotal: number }
 
 export interface Badge { id: string; icon: string; name: string; desc: string; goal: number; have: (p: Progress) => number }
 /** Each badge = a number you're building up and the goal it needs (so Stats can show progress). */
@@ -290,8 +397,46 @@ export const BADGES: Badge[] = [
   { id: 'drop10', icon: '📦', name: 'Regular', desc: 'Finish 10 Daily Drops', goal: 10, have: (p) => p.drops },
   { id: 'rematch10', icon: '🥊', name: 'Comeback', desc: 'Win 10 rematches', goal: 10, have: (p) => p.rematches },
   { id: 'golden10', icon: '🌟', name: 'Golden touch', desc: 'Get 10 golden quizzes right', goal: 10, have: (p) => p.golden },
+  { id: 'fact10', icon: '💡', name: 'Curious', desc: 'Read 10 "Did you know?" facts', goal: 10, have: (p) => p.facts ?? 0 },
+  { id: 'fact50', icon: '🦉', name: 'Trivia buff', desc: 'Read 50 facts', goal: 50, have: (p) => p.facts ?? 0 },
+  { id: 'game1', icon: '🕹️', name: 'Player one', desc: 'Win a mini-game', goal: 1, have: (p) => p.gameWins ?? 0 },
+  { id: 'game10', icon: '🎮', name: 'Gamer', desc: 'Win 10 mini-games', goal: 10, have: (p) => p.gameWins ?? 0 },
+  { id: 'perfect3', icon: '💎', name: 'Flawless', desc: '3 perfect mini-games (no mistakes)', goal: 3, have: (p) => p.perfect ?? 0 },
+  { id: 'surprise10', icon: '🎢', name: 'Thrill seeker', desc: 'Open 10 surprises', goal: 10, have: (p) => p.surprises ?? 0 },
+  { id: 'set1', icon: '✅', name: 'Set cleared', desc: 'Every card in a set Familiar or better', goal: 1, have: (p) => p.setsCleared ?? 0 },
+  { id: 'set5', icon: '🧹', name: 'Clean sweep', desc: 'Clear 5 sets', goal: 5, have: (p) => p.setsCleared ?? 0 },
+  { id: 'set15', icon: '🏛️', name: 'Library', desc: 'Clear 15 sets', goal: 15, have: (p) => p.setsCleared ?? 0 },
 ]
+
+/** Short course name for badge titles ("NASM CPT7" stays; long names get cut at the first colon/dash). */
+const shortName = (n: string) => n.split(/\s[-–:]\s|:/)[0].trim().slice(0, 24)
+
+/**
+ * Badges for each course you study: cards known (50 / 250 / 1,000), the whole course, and
+ * "exam ready" (80% of the exam set) for courses that have one. Tiers bigger than the course skip.
+ */
+export function courseBadges(courses: Record<string, CourseProg>): Badge[] {
+  const out: Badge[] = []
+  for (const [id, c] of Object.entries(courses)) {
+    if (!c.total) continue
+    const nm = shortName(c.name)
+    const known = (p: Progress) => p.courses?.[id]?.known ?? 0
+    const tiers: [number, string, string][] = [[50, '📗', 'Warming up'], [250, '📘', 'Deep in it'], [1000, '📚', 'Thousand club']]
+    for (const [n, icon, title] of tiers) {
+      if (c.total >= n * 1.2) out.push({ id: `c:${id}:k${n}`, icon, name: `${nm}: ${title}`, desc: `${n.toLocaleString()} cards Familiar or better`, goal: n, have: known })
+    }
+    if (c.examTotal >= 20) {
+      const goal = Math.ceil(c.examTotal * 0.8)
+      out.push({ id: `c:${id}:exam`, icon: '🎯', name: `${nm}: Exam ready`, desc: `80% of the exam set Familiar or better (${goal.toLocaleString()} cards)`, goal, have: (p) => p.courses?.[id]?.examKnown ?? 0 })
+    }
+    out.push({ id: `c:${id}:all`, icon: '🏆', name: `${nm}: Conquered`, desc: `Every card Familiar or better (${c.total.toLocaleString()})`, goal: c.total, have: known })
+  }
+  return out
+}
+
+/** Every badge: the Scroll ones plus each course's. */
+export const allBadges = (p: Progress) => [...BADGES, ...courseBadges(p.courses ?? {})]
 export const earned = (b: Badge, p: Progress) => b.have(p) >= b.goal
 
 /** Badges this progress earns that aren't in `have` yet. */
-export const newBadges = (p: Progress, have: string[]) => BADGES.filter((b) => !have.includes(b.id) && earned(b, p))
+export const newBadges = (p: Progress, have: string[]) => allBadges(p).filter((b) => !have.includes(b.id) && earned(b, p))
