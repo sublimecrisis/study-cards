@@ -1,3 +1,4 @@
+import { expandAcronyms, getGlossary } from './acronyms'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { useEffect, useState } from 'react'
@@ -28,7 +29,9 @@ export function splitMath(s: string): Segment[] {
 }
 
 /** Card text with $LaTeX$ formulas rendered. */
-export function RichText({ text, className, mark }: { text: string; className?: string; mark?: string }) {
+export function RichText({ text: raw, className, mark, expand }: { text: string; className?: string; mark?: string; expand?: boolean }) {
+  // Answer side only: spell out acronyms in brackets (never on questions/options, see acronyms.ts).
+  const text = expand ? expandAcronyms(raw, getGlossary()) : raw
   let marked = !mark // highlight only the first occurrence of `mark`, outside formulas
   return (
     <span className={`rich ${className ?? ''}`}>

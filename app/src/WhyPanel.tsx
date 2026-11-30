@@ -55,9 +55,9 @@ export default function WhyPanel(props: {
       {!compact && (
         <>
           <p>
-            <b>Correct:</b> <RichText text={card.term} /> — <RichText text={card.definition} />
+            <b>Correct:</b> <RichText text={card.term} /> — <RichText text={card.definition} expand />
           </p>
-          {card.notes && <RichText className="notes" text={card.notes} />}
+          {card.notes && <RichText className="notes" text={card.notes} expand />}
         </>
       )}
       {text ? (

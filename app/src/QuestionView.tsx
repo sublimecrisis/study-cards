@@ -101,7 +101,7 @@ function StandardQuestion({ q, onAnswer }: { q: Question; onAnswer: (correct: bo
           </div>
           {result !== null && q.hard && q.options![q.correctIndex!] === NONE_OF_THESE && (
             <div className="q-correct">
-              The real answer wasn't listed: <RichText text={answerText} mark={q.answerSide === 'definition' && !q.scenario ? q.card.keyword : undefined} />
+              The real answer wasn't listed: <RichText text={answerText} mark={q.answerSide === 'definition' && !q.scenario ? q.card.keyword : undefined} expand />
             </div>
           )}
         </>
@@ -126,7 +126,7 @@ function StandardQuestion({ q, onAnswer }: { q: Question; onAnswer: (correct: bo
           </div>
           {result !== null && !q.tfTrue && (
             <div className="q-correct">
-              Correct {SIDE_LABEL[q.answerSide].toLowerCase()}: <RichText text={answerText} mark={q.answerSide === 'definition' && !q.scenario ? q.card.keyword : undefined} />
+              Correct {SIDE_LABEL[q.answerSide].toLowerCase()}: <RichText text={answerText} mark={q.answerSide === 'definition' && !q.scenario ? q.card.keyword : undefined} expand />
             </div>
           )}
         </>
@@ -166,7 +166,7 @@ function StandardQuestion({ q, onAnswer }: { q: Question; onAnswer: (correct: bo
           )}
           {result !== null && (
             <div className="q-correct">
-              {result ? 'Correct' : 'Answer'}: <RichText text={answerText} mark={q.answerSide === 'definition' && !q.scenario ? q.card.keyword : undefined} />
+              {result ? 'Correct' : 'Answer'}: <RichText text={answerText} mark={q.answerSide === 'definition' && !q.scenario ? q.card.keyword : undefined} expand />
               {!result && typed.trim() && (
                 <button type="button" className="btn link small" onClick={() => setResult(true)}>
                   I was right
@@ -183,7 +183,7 @@ function StandardQuestion({ q, onAnswer }: { q: Question; onAnswer: (correct: bo
             <b>Why:</b> <RichText text={q.scenario.why} />
           </p>
           <p className="muted small">
-            Card: <RichText text={q.card.term} /> — <RichText text={q.card.definition} />
+            Card: <RichText text={q.card.term} /> — <RichText text={q.card.definition} expand />
           </p>
         </div>
       )}

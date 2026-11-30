@@ -577,7 +577,7 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar, rated, onKne
         {setName && <span className="reel-set">{setName}</span>}
         <h2><RichText text={card.term} /></h2>
         {shown ? (
-          <p className="reel-def"><RichText text={card.definition} mark={card.keyword} /></p>
+          <p className="reel-def"><RichText text={card.definition} mark={card.keyword} expand /></p>
         ) : (
           <p className="reel-hint">Tap to reveal · double-tap to ⭐</p>
         )}

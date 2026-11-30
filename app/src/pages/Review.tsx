@@ -36,7 +36,7 @@ const BUTTONS: { r: Grade; label: string; cls: string }[] = [
 export function Side({ card, side, revealed }: { card: Card; side: 'term' | 'definition'; revealed?: boolean }) {
   return (
     <div className="face-content">
-      <RichText text={side === 'term' ? card.term : card.definition} mark={side === 'definition' ? card.keyword : undefined} />
+      <RichText text={side === 'term' ? card.term : card.definition} mark={side === 'definition' ? card.keyword : undefined} expand={side === 'definition'} />
       {card.occlusion ? (
         <Diagram card={card} revealed={revealed ?? side === 'definition'} />
       ) : (
@@ -50,7 +50,7 @@ export function Side({ card, side, revealed }: { card: Card; side: 'term' | 'def
         ) : (
           <span className="img-credit">📷 {card.imageCredit.author} · {card.imageCredit.license}</span>
         ))}
-      {side === 'definition' && card.notes && <RichText className="notes" text={card.notes} />}
+      {side === 'definition' && card.notes && <RichText className="notes" text={card.notes} expand />}
     </div>
   )
 }

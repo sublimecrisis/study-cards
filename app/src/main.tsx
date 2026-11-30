@@ -9,6 +9,8 @@ import { applyTheme } from './theme'
 applyTheme()
 
 startSync()
+// Acronym glossary (spelled out on answer sides): now, and again after the first sync.
+void import('./acronyms').then((a) => { void a.loadGlossary(); setTimeout(() => void a.loadGlossary(), 8000) })
 // Twin cards (same concept in several chapters) share one schedule: line them up once per launch, after the first sync.
 setTimeout(() => void import('./twinStore').then((t) => t.alignTwins()), 8000)
 
