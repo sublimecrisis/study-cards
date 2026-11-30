@@ -8,13 +8,14 @@ import type { Card } from './types'
  * - match: pair 4 terms with their answers before the clock runs out
  * - speed: 5 quick "which answer?" picks against the clock
  * - spot: name what's in 3 of your card pictures
- * They give XP only; they don't change the review schedule.
+ * Speed-round picks count toward the review schedule like a Scroll quiz (via `onPick`);
+ * match and spot give XP only.
  */
 const SECS: Record<GameKind, number> = { match: 45, speed: 25, spot: 30 }
 const TITLE: Record<GameKind, string> = { match: '🧩 Match the pairs', speed: '⚡ Speed round', spot: '🔍 Spot it' }
 const HOW: Record<GameKind, string> = {
   match: 'Tap a term, then its answer. 4 pairs.',
-  speed: '5 quick picks. Get 4 right to win.',
+  speed: '5 quick picks. Get 4 right to win. Counts toward your schedule.',
   spot: 'Name what each picture shows. Get 2 of 3.',
 }
 
@@ -27,11 +28,13 @@ const shuffle = <T,>(a: T[]) => {
   return b
 }
 
-export default function MiniGame({ kind, cards, done, onDone }: {
+export default function MiniGame({ kind, cards, done, onDone, onPick }: {
   kind: GameKind
   cards: Card[]
   done?: boolean
   onDone: (won: boolean, perfect: boolean, xp: number) => void
+  /** Speed round: each answer, for the review schedule. */
+  onPick?: (card: Card, correct: boolean, ms: number) => void
 }) {
   const [started, setStarted] = useState(false)
   const [left, setLeft] = useState(SECS[kind])
@@ -67,7 +70,7 @@ export default function MiniGame({ kind, cards, done, onDone }: {
       {!started ? (
         <div className="feed-game-start">
           <p>{HOW[kind]}</p>
-          <p className="muted small">{SECS[kind]} seconds · XP only, your schedule isn't touched</p>
+          <p className="muted small">{SECS[kind]} seconds · {kind === 'speed' ? 'misses come back sooner' : "XP only, your schedule isn't touched"}</p>
           <button className="btn primary" onClick={() => setStarted(true)}>Play</button>
         </div>
       ) : result ? (
@@ -79,7 +82,7 @@ export default function MiniGame({ kind, cards, done, onDone }: {
       ) : kind === 'match' ? (
         <Match cards={cards} left={left} endRef={endRef} finish={finish} />
       ) : kind === 'speed' ? (
-        <Speed cards={cards} left={left} endRef={endRef} finish={finish} />
+        <Speed cards={cards} left={left} endRef={endRef} finish={finish} onPick={onPick} />
       ) : (
         <Spot cards={cards} left={left} endRef={endRef} finish={finish} />
       )}
@@ -92,6 +95,7 @@ interface GameProps {
   left: number
   endRef: React.MutableRefObject<(timeUp: boolean) => void>
   finish: (won: boolean, perfect: boolean, xp: number) => void
+  onPick?: (card: Card, correct: boolean, ms: number) => void
 }
 
 function Match({ cards, left, endRef, finish }: GameProps) {
@@ -138,9 +142,10 @@ function Match({ cards, left, endRef, finish }: GameProps) {
 }
 
 /** Rounds of "pick the right one" (speed: the answer for a term; spot: the term for a picture). */
-function useRounds(make: () => { card: Card; options: Card[] }[], need: number, { left, endRef, finish }: Omit<GameProps, 'cards'>, per: number) {
+function useRounds(make: () => { card: Card; options: Card[] }[], need: number, { left, endRef, finish, onPick }: Omit<GameProps, 'cards'>, per: number) {
   const rounds = useMemo(make, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(0)
+  const shownAt = useRef(Date.now())
   const [right, setRight] = useState(0)
   const [flash, setFlash] = useState<string | null>(null)
   const end = (r: number) => finish(r >= need, r === rounds.length, r * per + (r >= need ? Math.round(left / 2) : 0) + (r === rounds.length ? 15 : 0))
@@ -148,13 +153,17 @@ function useRounds(make: () => { card: Card; options: Card[] }[], need: number, 
   const answer = (id: string) => {
     if (flash) return
     const ok = id === rounds[i].card.id
+    onPick?.(rounds[i].card, ok, Date.now() - shownAt.current)
     const r = right + (ok ? 1 : 0)
     setRight(r)
     setFlash(ok ? 'right' : 'wrong')
     setTimeout(() => {
       setFlash(null)
       if (i + 1 >= rounds.length) end(r)
-      else setI(i + 1)
+      else {
+        shownAt.current = Date.now()
+        setI(i + 1)
+      }
     }, ok ? 350 : 800)
   }
   return { rounds, i, right, flash, answer }

@@ -497,6 +497,10 @@ export default function Feed() {
                     if (perfect) bump('perfect')
                     gain(xp, won ? (perfect ? '💎 Perfect game' : '🕹️ Game won') : '🎮 Good try', false)
                   }}
+                  onPick={(card, correct, ms) => {
+                    // Speed round answers count like a Scroll quiz: a miss brings the card back sooner.
+                    void recordOutcome(card, correct, 'quiz', ms, false, takeSpent()).then(bumpProgress)
+                  }}
                 />
               ) : (
                 <div className="feed-quiz-teaser">🕹️ Mini-game</div>
