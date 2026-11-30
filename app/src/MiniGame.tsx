@@ -11,7 +11,7 @@ import type { Card } from './types'
  * Speed-round picks count toward the review schedule like a Scroll quiz (via `onPick`);
  * match and spot give XP only.
  */
-const SECS: Record<GameKind, number> = { match: 45, speed: 25, spot: 30 }
+const SECS: Record<GameKind, number> = { match: 45, speed: 40, spot: 30 }
 const TITLE: Record<GameKind, string> = { match: '🧩 Match the pairs', speed: '⚡ Speed round', spot: '🔍 Spot it' }
 const HOW: Record<GameKind, string> = {
   match: 'Tap a term, then its answer. 4 pairs.',
