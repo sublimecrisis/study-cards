@@ -98,3 +98,8 @@ Wikimedia returns **HTTP 429** after a burst of requests, and large originals (1
    - Game Theory: real-world scenes (auctions, negotiations, traffic, sports) plus the existing drawn payoff tables.
 3. **Fix Paul's flagged Scroll cards:** a better picture or GIF with `replace: true`.
 4. **Muscle gallery:** done from the MacBook on 2026-11-30 (NASM CPT7 → "Muscle gallery" set). Only add pictures for muscles that still have none.
+5. **Also for the mini:**
+   - pictures for the existing NASM cards about one muscle (e.g. "Rotator cuff muscles", "Infraspinatus in different roles", "What the diaphragm does during breathing"); reuse the Muscle gallery's pictures where they fit
+   - Paul's 3 picture-flagged NASM cards: Exercise metabolism, Cardiorespiratory system, Adherence
+
+**Lesson from the muscle gallery:** a picture on the answer side is also shown with "definition → name" questions. A printed label that names the muscle gives the answer away, so blur or white it out, or pick an unlabelled picture.
