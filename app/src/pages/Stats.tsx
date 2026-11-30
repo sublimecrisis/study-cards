@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ColumnChart, ScoreChart, type Col } from '../components'
+import { ColumnChart, DonutChart, Heatmap, ScoreChart, StackedHistogram, type Bin, type Col, type HeatDay } from '../components'
+import { inExamSet } from '../scope'
 import { db } from '../db'
 import { startOfDay, statusOf } from '../srs'
 import { loadDayStats, studied } from '../stats'
@@ -55,7 +56,7 @@ export default function Stats() {
       db.courses.filter((c) => !c.deleted).toArray(),
       db.sets.filter((s) => !s.deleted).toArray(),
       db.cards.filter((c) => !c.deleted).toArray(),
-      db.reviews.where('at').above(Date.now() - 60 * DAY).toArray(),
+      db.reviews.where('at').above(Date.now() - 120 * DAY).toArray(),
       db.quizzes.orderBy('at').toArray(),
     ])
     const blocks = ((await db.meta.get('focus-history'))?.value as BlockSummary[] | undefined) ?? []
@@ -129,6 +130,34 @@ export default function Stats() {
     .sort((a, b) => a.s.name.localeCompare(b.s.name, undefined, { numeric: true }))
   const tried = chapters.filter((c) => c.acc !== null)
 
+  // Card status donut: the exam set when this scope has one, else every card.
+  const examCards = cards.filter((c) => !c.occlusion && inExamSet(c))
+  const donutCards = examCards.length ? examCards : cards.filter((c) => !c.occlusion)
+  const status = { new: 0, learning: 0, familiar: 0, mastered: 0 }
+  for (const c of donutCards) status[statusOf(c)]++
+  const known = donutCards.length ? Math.round(((status.familiar + status.mastered) / donutCards.length) * 100) : 0
+  const firstSeen = new Map<string, number>()
+  for (const r of data.reviews) if (!firstSeen.has(r.cardId) || r.at < firstSeen.get(r.cardId)!) firstSeen.set(r.cardId, r.at)
+  const startedRecently = donutCards.filter((c) => c.srs && (firstSeen.get(c.id) ?? 0) >= today - 13 * DAY).length
+
+  // Heatmap: last 12 weeks, minutes per day
+  const heat: HeatDay[] = Array.from({ length: 84 }, (_, k) => {
+    const d = today - (83 - k) * DAY
+    const day = reviews.filter((r) => r.at >= d && r.at < d + DAY)
+    return { day: d, minutes: Math.round(day.reduce((n, r) => n + studied(r), 0) / 60_000), answers: day.length }
+  })
+
+  // Answer speed: graded answers (not flashcards), last 14 days
+  const BINS: [string, number][] = [['0–2s', 2e3], ['2–5s', 5e3], ['5–10s', 10e3], ['10–20s', 20e3], ['20–60s', 60e3], ['60s+', Infinity]]
+  const bins: Bin[] = BINS.map(([label]) => ({ label, right: 0, wrong: 0 }))
+  for (const r of reviews) {
+    if (r.mode === 'flashcards' || r.at < today - 13 * DAY || !r.ms) continue
+    const b = bins[BINS.findIndex(([, t]) => r.ms < t)]
+    if (r.correct) b.right++
+    else b.wrong++
+  }
+  const fast = bins[0].right + bins[0].wrong
+
   return (
     <div className="stats-page">
       <h1>Stats</h1>
@@ -159,8 +188,27 @@ export default function Stats() {
         </div>
       </div>
 
+      <DonutChart
+        title={examCards.length ? 'Exam set progress' : 'Card progress'}
+        sub={`${donutCards.length} cards · ${startedRecently} started in the last 14 days`}
+        center={`${known}%`}
+        centerSub="familiar+"
+        slices={[
+          { key: 'mastered', label: 'Mastered', value: status.mastered, className: 's-mastered' },
+          { key: 'familiar', label: 'Familiar', value: status.familiar, className: 's-familiar' },
+          { key: 'learning', label: 'Learning', value: status.learning, className: 's-learning' },
+          { key: 'new', label: 'New', value: status.new, className: 's-new' },
+        ]}
+      />
+      <Heatmap title="Study calendar" sub="minutes per day, last 12 weeks" days={heat} levels={[30, 90]} />
       <ColumnChart title="Time studied" sub="minutes per day, last 14 days" cols={minutes} fmt={(v) => `${Math.round(v)}`} table={['Day', 'Minutes']} />
       <ColumnChart title="Reviews coming up" sub="cards due per day, next 30 days" cols={forecast} fmt={(v) => `${Math.round(v)}`} table={['Day', 'Due']} />
+
+      <StackedHistogram
+        title="Answer speed"
+        sub={`graded answers, last 14 days${fast ? ` · under 2 s: ${Math.round((bins[0].right / fast) * 100)}% right` : ''}`}
+        bins={bins}
+      />
 
       <section className="chart">
         <strong>Accuracy by chapter</strong> <span className="muted small">last 14 days · change vs the 14 before</span>

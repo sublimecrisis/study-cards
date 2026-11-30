@@ -714,3 +714,33 @@ img.reel-emoji { width: 128px; height: 128px; }
 .reel-undo { position: absolute; left: 12px; right: 70px; top: 70px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #111827f0; color: #fff; font-size: 14px; }
 .reel-undo button { border: 0; background: #facc15; color: #111; font-weight: 700; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .reel-menu button.danger { background: #b91c1c; color: #fff; }
+
+/* ---- Stats visuals ---- */
+.donut-wrap { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.donut { width: 140px; height: 140px; flex: none; }
+.donut path { stroke: var(--surface); stroke-width: 2; cursor: pointer; }
+.donut path.on { opacity: .8; }
+.donut .s-new { fill: var(--surface-2); }
+.donut .s-learning, .swatch.s-learning { fill: var(--seg-learning); background: var(--seg-learning); }
+.donut .s-familiar, .swatch.s-familiar { fill: var(--seg-familiar); background: var(--seg-familiar); }
+.donut .s-mastered, .swatch.s-mastered { fill: var(--seg-mastered); background: var(--seg-mastered); }
+.swatch.s-new { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.donut-num { font-size: 20px; font-weight: 700; fill: var(--text); }
+.legend { list-style: none; padding: 0; margin: 0.3rem 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; align-items: center; }
+.donut-wrap .legend { flex-direction: column; align-items: flex-start; }
+.legend li.on { font-weight: 600; }
+.swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; }
+.heatmap { width: 100%; max-width: 460px; }
+.heat { cursor: pointer; }
+.heat.on { stroke: var(--text); stroke-width: 1.5; }
+.heat.l0, .swatch.heat.l0 { fill: var(--surface-2); background: var(--surface-2); }
+.heat.l1, .swatch.heat.l1 { fill: var(--seg-learning); background: var(--seg-learning); }
+.heat.l2, .swatch.heat.l2 { fill: var(--seg-familiar); background: var(--seg-familiar); }
+.heat.l3, .swatch.heat.l3 { fill: var(--seg-mastered); background: var(--seg-mastered); }
+.heat-legend .swatch { margin: 0 1px; }
+.hist-right, .swatch.hist-right { fill: var(--right); background: var(--right); }
+.hist-wrong, .swatch.hist-wrong { fill: var(--wrong); background: var(--wrong); }
+.chart g.on .hist-right, .chart g.on .hist-wrong { opacity: .8; }
+.chart .donut-wrap svg.donut { width: 140px; height: 140px; }
+.chart svg.heatmap { width: 100%; max-width: 460px; height: auto; }
+.heat-key { white-space: nowrap; }
