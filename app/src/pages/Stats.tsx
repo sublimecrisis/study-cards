@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ColumnChart, ScoreChart, type Col } from '../components'
 import { db } from '../db'
 import { startOfDay, statusOf } from '../srs'
-import { studied } from '../stats'
+import { loadDayStats, studied } from '../stats'
 import type { BlockSummary } from '../focus'
 import { activePairs, loadPairs } from '../confusions'
 import { BADGES, levelOf } from '../feed'
@@ -15,7 +15,7 @@ const short = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
 function Badges() {
-  const f = useLiveQuery(loadStats)
+  const f = useLiveQuery(async () => ({ ...(await loadStats()), streak: (await loadDayStats()).streak }))
   if (!f) return null
   const lv = levelOf(f.xp)
   return (
@@ -27,11 +27,18 @@ function Badges() {
       <div className="badge-grid">
         {BADGES.map((b) => {
           const got = f.badges.includes(b.id)
+          const n = Math.min(b.goal, b.have(f))
           return (
-            <div key={b.id} className={`badge ${got ? 'got' : ''}`} title={b.desc}>
-              <span className="badge-icon">{got ? b.icon : '🔒'}</span>
+            <div key={b.id} className={`sbadge ${got ? 'got' : ''}`} title={b.desc}>
+              <span className="sbadge-icon">{b.icon}</span>
               <b>{b.name}</b>
               <span className="muted small">{b.desc}</span>
+              {!got && (
+                <>
+                  <span className="mini-bar sbadge-bar"><span style={{ width: `${(n / b.goal) * 100}%` }} /></span>
+                  <span className="muted small">{n} / {b.goal}</span>
+                </>
+              )}
             </div>
           )
         })}

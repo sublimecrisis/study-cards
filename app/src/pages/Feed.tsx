@@ -12,6 +12,8 @@ import { CardImage, RichText } from '../rich'
 import { loadCoursePools, loadScope, readScope } from '../scope'
 import { CELEBRATE, giphySearch } from '../giphy'
 import { recordOutcome } from '../srs'
+import { activeNow } from '../studyClock'
+import { FocusPill } from '../FocusLayer'
 import { getSettings, loadDayStats } from '../stats'
 import { loadStats, saveStats, today, type FeedStats } from '../feedStats'
 import { twinIndex } from '../twinStore'
@@ -21,6 +23,7 @@ import type { Card } from '../types'
 const PULL = 80 // px of pull-down at the top that triggers the randomizer
 const REVEAL_MS = 3000 // autoplay: answer shows after this long
 const NEXT_MS = 7000 // autoplay: next item after this long
+const ITEM_CAP_MS = 180_000 // time-studied cap per feed item
 
 // Cards you swipe straight past (and already know) show up less: a per-device memory.
 const SKIP_KEY = 'study-cards:feed-skips'
@@ -81,7 +84,19 @@ export default function Feed() {
   const recent = useRef<string[]>([])
   const viewed = useRef(new Set<string>())
   const answered = useRef(new Map<string, boolean>())
+  const rated = useRef(new Map<string, boolean>()) // reels you marked 👍 / 👎
   const scroller = useRef<HTMLDivElement>(null)
+  // Time studied: every second on every item counts (pauses excluded, max 3 min per item so
+  // a phone left on the table doesn't count). It's saved with the next answer you give.
+  const enterAt = useRef(activeNow())
+  const pending = useRef(0)
+  const dwell = () => Math.min(activeNow() - enterAt.current, ITEM_CAP_MS)
+  const takeSpent = () => {
+    const s = pending.current + dwell()
+    pending.current = 0
+    enterAt.current = activeNow()
+    return s
+  }
 
   const more = useCallback((n: number, reset = false) => {
     if (reset) {
@@ -206,6 +221,10 @@ export default function Feed() {
       }
     }
     shownAt.current = Date.now()
+    if (prev !== active) {
+      pending.current += dwell()
+      enterAt.current = activeNow()
+    }
     if (it.kind === 'reel' && !viewed.current.has(it.key)) {
       viewed.current.add(it.key)
       gain(XP.view)
@@ -224,7 +243,7 @@ export default function Feed() {
     if (answered.current.has(it.key)) return
     const ok = correct && !guessed
     answered.current.set(it.key, ok)
-    void recordOutcome(it.card, correct, 'quiz', ms, guessed)
+    void recordOutcome(it.card, correct, 'quiz', ms, guessed, takeSpent())
     if (dropMode) {
       const leftNow = dropLeft - 1
       setDropLeft(leftNow)
@@ -375,6 +394,7 @@ export default function Feed() {
         {combo >= 2 && <span className="feed-chip combo">🔥 {combo}{comboMult(combo) > 1 ? ` ×${comboMult(combo)}` : ''}</span>}
         {boost && <span className="feed-chip boost">{boost.mult}× · {boost.left}</span>}
         </div>
+        <FocusPill />
         <button className={`feed-dice ${autoplay ? 'on' : ''}`} onClick={() => setAutoplay(!autoplay)} aria-label={autoplay ? 'Stop autoplay' : 'Autoplay'} title="Autoplay">
           {autoplay ? '⏸' : '▶️'}
         </button>
@@ -395,6 +415,15 @@ export default function Feed() {
                 giphyKey={giphyKey}
                 playing={autoplay && idx === active}
                 onReveal={() => revealed.current.add(it.key)}
+                rated={rated.current.get(it.key)}
+                onKnew={(knew) => {
+                  if (rated.current.has(it.key)) return
+                  rated.current.set(it.key, knew)
+                  const spent = takeSpent()
+                  void recordOutcome(it.card, knew, 'quiz', Math.min(spent, 120_000), false, spent)
+                  gain(knew ? XP.view * 3 : XP.view)
+                  setTimeout(() => scrollTo(idx + 1), 350)
+                }}
                 onStar={() => updateCard(it.card.id, { starred: it.card.starred ? 0 : 1 })}
               />
             ) : it.kind === 'box' ? (
@@ -489,15 +518,18 @@ function hideGif(id: string) {
   }
 }
 
-function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
+function Reel({ card, setName, giphyKey, playing, onReveal, onStar, rated, onKnew }: {
   card: Card
   setName?: string
   giphyKey: string
   playing: boolean
   onReveal: () => void
   onStar: () => void
+  rated?: boolean
+  onKnew: (knew: boolean) => void
 }) {
   const [shown, setShown] = useState(false)
+  const [mine, setMine] = useState<boolean | undefined>(rated)
   useEffect(() => {
     if (shown) onReveal()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -512,6 +544,9 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
   const [flagged, setFlagged] = useState(!!card.needsCheck)
   const [menu, setMenu] = useState(false)
   const [picGone, setPicGone] = useState(false)
+  const [confirmPic, setConfirmPic] = useState(false)
+  const [undo, setUndo] = useState<null | (() => void)>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [gifHidden, setGifHidden] = useState(() => hiddenGifs().has(card.id))
   const lastTap = useRef(0)
   const img = picGone ? null : card.termImage ?? card.defImage
@@ -545,6 +580,18 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
           <p className="reel-def"><RichText text={card.definition} mark={card.keyword} /></p>
         ) : (
           <p className="reel-hint">Tap to reveal · double-tap to ⭐</p>
+        )}
+        {shown && (
+          <div className="reel-knew" onClick={(e) => e.stopPropagation()}>
+            {mine === undefined ? (
+              <>
+                <button onClick={() => { setMine(false); onKnew(false) }}>👎 Didn't know</button>
+                <button onClick={() => { setMine(true); onKnew(true) }}>👍 Knew it</button>
+              </>
+            ) : (
+              <span>{mine ? '👍 Knew it · counted' : '👎 Coming back soon'}</span>
+            )}
+          </div>
         )}
         {card.feedCaption && <p className="reel-caption">💬 {card.feedCaption}</p>}
         {card.imageCredit && <p className="reel-credit">📷 {card.imageCredit.author} · {card.imageCredit.license}</p>}
@@ -581,15 +628,28 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
           >
             {flagged ? '⚑ Unflag this card' : '⚐ Flag card to check later'}
           </button>
-          {imported && (
+          {imported && !confirmPic && (
+            <button onClick={() => setConfirmPic(true)}>🗑 Wrong picture: remove it (card stays)</button>
+          )}
+          {imported && confirmPic && (
             <button
+              className="danger"
               onClick={() => {
+                const before = { defImage: card.defImage, imageCredit: card.imageCredit ?? null }
                 updateCard(card.id, { defImage: null, imageCredit: null })
                 setPicGone(true)
                 setMenu(false)
+                setConfirmPic(false)
+                clearTimeout(undoTimer.current)
+                setUndo(() => () => {
+                  updateCard(card.id, before)
+                  setPicGone(false)
+                  setUndo(null)
+                })
+                undoTimer.current = setTimeout(() => setUndo(null), 6000)
               }}
             >
-              🗑 Wrong picture: remove it
+              Yes, remove only the picture
             </button>
           )}
           {showsGif && (
@@ -603,7 +663,13 @@ function Reel({ card, setName, giphyKey, playing, onReveal, onStar }: {
               🙈 Wrong GIF: hide it
             </button>
           )}
-          <button className="muted" onClick={() => setMenu(false)}>Cancel</button>
+          <button className="muted" onClick={() => { setMenu(false); setConfirmPic(false) }}>Cancel</button>
+        </div>
+      )}
+      {undo && (
+        <div className="reel-undo" onClick={(e) => e.stopPropagation()}>
+          Picture removed · the card is still here
+          <button onClick={undo}>Undo</button>
         </div>
       )}
       {heart > 0 && <span key={heart} className="reel-heart">★</span>}

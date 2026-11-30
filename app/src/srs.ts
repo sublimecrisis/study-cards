@@ -123,7 +123,7 @@ export async function rate(card: Card, rating: Grade, ms: number, extra: Pick<Re
  * A lucky guess (right, but "I guessed") rates Hard and logs as not-correct, so it
  * shortens the interval and counts toward weak cards.
  */
-export async function recordOutcome(card: Card, correct: boolean, mode: 'learn' | 'quiz', ms: number, guessed = false) {
+export async function recordOutcome(card: Card, correct: boolean, mode: 'learn' | 'quiz', ms: number, guessed = false, spent?: number) {
   const fresh = (await db.cards.get(card.id)) ?? card
   let rating: 0 | Grade = 0
   if (guessed) rating = Rating.Hard
@@ -134,7 +134,7 @@ export async function recordOutcome(card: Card, correct: boolean, mode: 'learn' 
     await db.cards.update(card.id, { srs, updatedAt: Date.now(), dirty: 1 })
     await shareSchedule(card.id, srs)
   }
-  await log(fresh, mode, rating, correct && !guessed, ms)
+  await log(fresh, mode, rating, correct && !guessed, ms, spent !== undefined ? { spent } : {})
 }
 
 /** Flashcards mode: counts toward streak/goal, never changes the schedule. */

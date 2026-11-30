@@ -451,7 +451,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .focus-plan li.past { opacity: 0.45; }
 .focus-plan-time { width: 3.6rem; font-variant-numeric: tabular-nums; }
 .focus-summary li { grid-template-columns: 70px minmax(0, 1fr) 90px; }
-.break-screen { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: grid; place-items: center; padding: 1rem; overflow-y: auto; }
+.break-screen { position: fixed; inset: 0; z-index: 70; /* above the full-screen Scroll feed (50) */ background: var(--bg); display: grid; place-items: center; padding: 1rem; overflow-y: auto; }
 .break-card { max-width: 420px; width: 100%; text-align: center; }
 .break-kind { font-weight: 700; color: var(--right); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; }
 .break-clock { font-size: 4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 0.4rem 0; }
@@ -634,9 +634,11 @@ img.reel-emoji { width: 128px; height: 128px; }
 .streak-risk { display: block; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: #f97316; color: #1a0d02; font-weight: 700; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .drop-ring { animation: none; } }
 .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 12px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); opacity: .55; }
-.badge.got { opacity: 1; border-color: #facc15; box-shadow: 0 0 0 1px #facc1555; }
-.badge-icon { font-size: 34px; }
+.sbadge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 12px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.sbadge:not(.got) { filter: grayscale(1); opacity: .6; }
+.sbadge.got { border-color: #facc15; box-shadow: 0 0 0 1px #facc1555; }
+.sbadge-icon { font-size: 34px; }
+.sbadge-bar { width: 80%; }
 
 /* ---- theme picker ---- */
 .theme-grid { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -699,4 +701,16 @@ img.reel-emoji { width: 128px; height: 128px; }
 [data-theme='vice'] .drop-go { color: #c0267a; }
 [data-theme='vice'] .feed-bar span, [data-theme='vice'] .goal-bar span { background: linear-gradient(90deg, #19d3c5, #ff3fa4, #ff8a3d); }
 [data-theme='vice'] .feed-hud { background: linear-gradient(#140a24ee, #140a2400); }
-[data-theme='vice'] .badge.got { border-color: #ff8a3d; box-shadow: 0 0 14px #ff3fa455; }
+[data-theme='vice'] .sbadge.got { border-color: #ff8a3d; box-shadow: 0 0 14px #ff3fa455; }
+
+/* Scroll: knew it / didn't know (counts toward familiarity) */
+.reel-knew { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.reel-knew button { flex: 1; min-width: 120px; padding: 10px 12px; border-radius: 999px; border: 0; font-weight: 700; font-size: 15px; cursor: pointer; background: #ffffff26; color: #fff; }
+.reel-knew button:last-child { background: #22c55e; color: #052e14; }
+.reel-knew span { font-size: 14px; opacity: .85; }
+
+.feed-hud .focus-pill { flex: none; background: #ffffff1a; color: #fff; }
+.feed-hud .focus-pill .focus-round { display: none; }
+.reel-undo { position: absolute; left: 12px; right: 70px; top: 70px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #111827f0; color: #fff; font-size: 14px; }
+.reel-undo button { border: 0; background: #facc15; color: #111; font-weight: 700; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.reel-menu button.danger { background: #b91c1c; color: #fff; }

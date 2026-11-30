@@ -272,23 +272,26 @@ export interface Progress {
   golden: number
 }
 
-export const BADGES: { id: string; icon: string; name: string; desc: string; got: (p: Progress) => boolean }[] = [
-  { id: 'lv5', icon: '🌱', name: 'Getting going', desc: 'Reach level 5', got: (p) => levelOf(p.xp).level >= 5 },
-  { id: 'lv10', icon: '🌳', name: 'Rooted', desc: 'Reach level 10', got: (p) => levelOf(p.xp).level >= 10 },
-  { id: 'lv20', icon: '👑', name: 'Royalty', desc: 'Reach level 20', got: (p) => levelOf(p.xp).level >= 20 },
-  { id: 'combo5', icon: '🔥', name: 'On fire', desc: '5 right in a row', got: (p) => p.bestCombo >= 5 },
-  { id: 'combo10', icon: '☄️', name: 'Unstoppable', desc: '10 right in a row', got: (p) => p.bestCombo >= 10 },
-  { id: 'combo25', icon: '🧠', name: 'Big brain', desc: '25 right in a row', got: (p) => p.bestCombo >= 25 },
-  { id: 'streak3', icon: '📅', name: 'Habit forming', desc: '3-day streak', got: (p) => p.streak >= 3 },
-  { id: 'streak7', icon: '🗓️', name: 'Full week', desc: '7-day streak', got: (p) => p.streak >= 7 },
-  { id: 'streak30', icon: '🏆', name: 'Iron will', desc: '30-day streak', got: (p) => p.streak >= 30 },
-  { id: 'box1', icon: '🎁', name: 'Lucky', desc: 'Open a mystery box', got: (p) => p.boxes >= 1 },
-  { id: 'box25', icon: '🎰', name: 'Collector', desc: 'Open 25 mystery boxes', got: (p) => p.boxes >= 25 },
-  { id: 'drop1', icon: '⏳', name: 'Right on time', desc: 'Finish a Daily Drop', got: (p) => p.drops >= 1 },
-  { id: 'drop10', icon: '📦', name: 'Regular', desc: 'Finish 10 Daily Drops', got: (p) => p.drops >= 10 },
-  { id: 'rematch10', icon: '🥊', name: 'Comeback', desc: 'Win 10 rematches', got: (p) => p.rematches >= 10 },
-  { id: 'golden10', icon: '🌟', name: 'Golden touch', desc: 'Get 10 golden quizzes right', got: (p) => p.golden >= 10 },
+export interface Badge { id: string; icon: string; name: string; desc: string; goal: number; have: (p: Progress) => number }
+/** Each badge = a number you're building up and the goal it needs (so Stats can show progress). */
+export const BADGES: Badge[] = [
+  { id: 'lv5', icon: '🌱', name: 'Getting going', desc: 'Reach level 5', goal: 5, have: (p) => levelOf(p.xp).level },
+  { id: 'lv10', icon: '🌳', name: 'Rooted', desc: 'Reach level 10', goal: 10, have: (p) => levelOf(p.xp).level },
+  { id: 'lv20', icon: '👑', name: 'Royalty', desc: 'Reach level 20', goal: 20, have: (p) => levelOf(p.xp).level },
+  { id: 'combo5', icon: '🔥', name: 'On fire', desc: '5 right in a row', goal: 5, have: (p) => p.bestCombo },
+  { id: 'combo10', icon: '☄️', name: 'Unstoppable', desc: '10 right in a row', goal: 10, have: (p) => p.bestCombo },
+  { id: 'combo25', icon: '🧠', name: 'Big brain', desc: '25 right in a row', goal: 25, have: (p) => p.bestCombo },
+  { id: 'streak3', icon: '📅', name: 'Habit forming', desc: '3-day streak', goal: 3, have: (p) => p.streak },
+  { id: 'streak7', icon: '🗓️', name: 'Full week', desc: '7-day streak', goal: 7, have: (p) => p.streak },
+  { id: 'streak30', icon: '🏆', name: 'Iron will', desc: '30-day streak', goal: 30, have: (p) => p.streak },
+  { id: 'box1', icon: '🎁', name: 'Lucky', desc: 'Open a mystery box', goal: 1, have: (p) => p.boxes },
+  { id: 'box25', icon: '🎰', name: 'Collector', desc: 'Open 25 mystery boxes', goal: 25, have: (p) => p.boxes },
+  { id: 'drop1', icon: '⏳', name: 'Right on time', desc: 'Finish a Daily Drop', goal: 1, have: (p) => p.drops },
+  { id: 'drop10', icon: '📦', name: 'Regular', desc: 'Finish 10 Daily Drops', goal: 10, have: (p) => p.drops },
+  { id: 'rematch10', icon: '🥊', name: 'Comeback', desc: 'Win 10 rematches', goal: 10, have: (p) => p.rematches },
+  { id: 'golden10', icon: '🌟', name: 'Golden touch', desc: 'Get 10 golden quizzes right', goal: 10, have: (p) => p.golden },
 ]
+export const earned = (b: Badge, p: Progress) => b.have(p) >= b.goal
 
 /** Badges this progress earns that aren't in `have` yet. */
-export const newBadges = (p: Progress, have: string[]) => BADGES.filter((b) => !have.includes(b.id) && b.got(p))
+export const newBadges = (p: Progress, have: string[]) => BADGES.filter((b) => !have.includes(b.id) && earned(b, p))
