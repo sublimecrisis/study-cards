@@ -9,9 +9,10 @@ export interface Settings {
   examBoost: boolean // Review pulls forward cards that would fade before an exam
   reviewStyle: 'flip' | 'mc' // Review: flip + rate yourself, or multiple choice graded by the app
   giphyKey: string // optional: Giphy API key for GIFs in the Scroll feed
+  unsplashKey: string // optional: Unsplash access key (spicy stills, shown live as Unsplash requires)
   spicy: boolean // Scroll: 🌶 spicy surprise GIFs (Giphy R, Paul's choice 2026-11-30; blurred until tapped). Off by default.
 }
-export const DEFAULT_SETTINGS: Settings = { dailyGoal: 20, newPerDay: 20, examBoost: true, reviewStyle: 'mc', giphyKey: '', spicy: false }
+export const DEFAULT_SETTINGS: Settings = { dailyGoal: 20, newPerDay: 20, examBoost: true, reviewStyle: 'mc', giphyKey: '', unsplashKey: '', spicy: false }
 
 export async function getSettings(): Promise<Settings> {
   const m = await db.meta.get('settings')

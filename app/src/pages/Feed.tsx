@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { db, updateCard } from '../db'
 import {
   animatedEmojiUrl, applySpin, comboMult, dailyDrop, DROP_SIZE, gamesFor, hash, levelOf, newBadges, nextBatch, openBox, posterOf, spin,
-  sprinkle, SPICY_SEARCHES, stillSearches, wikiSearches, wowSearches, XP, type CourseProg, type ExtrasState, type FeedItem, type Prize, type Spin,
+  sprinkle, SPICY_PHOTOS, SPICY_SEARCHES, stillSearches, wikiSearches, wowSearches, XP, type CourseProg, type ExtrasState, type FeedItem, type Prize, type Spin,
 } from '../feed'
 import { markFactSeen, nextFact, topicsFor, type Fact, type FactTopic } from '../facts'
 import { courseProgress } from '../achievements'
@@ -13,7 +13,7 @@ import QuestionView from '../QuestionView'
 import { makeQuestion, type Question } from '../quizgen'
 import { CardImage, RichText } from '../rich'
 import { loadCoursePools, loadScope, readScope } from '../scope'
-import { CELEBRATE, giphySearch, wikiGifSearch } from '../giphy'
+import { CELEBRATE, giphySearch, unsplashSearch, wikiGifSearch } from '../giphy'
 import { recordOutcome } from '../srs'
 import { activeNow } from '../studyClock'
 import { FocusPill } from '../FocusLayer'
@@ -75,13 +75,14 @@ export default function Feed() {
   const [spinning, setSpinning] = useState<{ labels: string[]; final: Spin } | null>(null)
   const [pull, setPull] = useState(0)
   const [giphyKey, setGiphyKey] = useState('')
+  const [unsplashKey, setUnsplashKey] = useState('')
   const [celebrate, setCelebrate] = useState<{ url: string; id: number } | null>(null)
   const [streak, setStreak] = useState(0)
   const [autoplay, setAutoplay] = useState(() => readPref('study-cards:autoplay'))
   const [dropLeft, setDropLeft] = useState(0)
   const [prog, setProg] = useState<{ courses: Record<string, CourseProg>; setsCleared: number } | null>(null)
   const extras = useRef<ExtrasState>({ sinceFact: 3, sinceGame: 10, sinceSurprise: 4, seq: 0 })
-  const extraOpts = useRef<{ topics: Set<FactTopic>; giphy: boolean; spicy: boolean }>({ topics: new Set(), giphy: false, spicy: false })
+  const extraOpts = useRef<{ topics: Set<FactTopic>; giphy: boolean; unsplash?: boolean; spicy: boolean }>({ topics: new Set(), giphy: false, spicy: false })
   const answeredCount = useRef(0)
   const skips = useRef(loadSkips())
   const revealed = useRef(new Set<string>())
@@ -130,6 +131,7 @@ export default function Feed() {
       wiki: wikiSearches(o.topics),
       stills: stillSearches(o.topics),
       spicy: o.giphy && o.spicy ? SPICY_SEARCHES : [],
+      spicyStills: o.unsplash && o.spicy ? SPICY_PHOTOS : [],
     })
     setItems((cur) => (reset ? full : [...cur, ...full]))
   }, [])
@@ -148,9 +150,10 @@ export default function Feed() {
       setLabel(label)
       setStats(st)
       setGiphyKey(settings.giphyKey)
+      setUnsplashKey(settings.unsplashKey ?? '')
       setStreak(day.streak)
       const courseNames = [...new Set([...sets.values()].map((x) => x.courseId))].map((id) => courseNameOf.get(id) ?? '')
-      extraOpts.current = { topics: topicsFor(courseNames), giphy: !!settings.giphyKey, spicy: !!settings.spicy }
+      extraOpts.current = { topics: topicsFor(courseNames), giphy: !!settings.giphyKey, unsplash: !!settings.unsplashKey, spicy: !!settings.spicy }
       void courseProgress().then(setProg)
       if (dropMode) {
         // Daily Drop: today's 10 cards as quizzes, minus the ones already answered today.
@@ -477,6 +480,7 @@ export default function Feed() {
                 query={it.surprise.query}
                 spicy={it.surprise.spicy}
                 source={it.surprise.source}
+                unsplashKey={unsplashKey}
                 giphyKey={giphyKey}
                 active={Math.abs(idx - active) <= 1}
                 onOpen={() => {
@@ -826,8 +830,8 @@ function FactItem({ fact, onRead, active }: { fact: Fact; onRead: () => void; ac
   )
 }
 
-function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen }: { query: string; spicy: boolean; source?: 'giphy' | 'wiki' | 'still'; giphyKey: string; active: boolean; onOpen: () => void }) {
-  const [gif, setGif] = useState<{ url: string; credit: string } | null>(null)
+function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, unsplashKey, active, onOpen }: { query: string; spicy: boolean; source?: 'giphy' | 'wiki' | 'still' | 'unsplash'; giphyKey: string; unsplashKey: string; active: boolean; onOpen: () => void }) {
+  const [gif, setGif] = useState<{ url: string; credit: string; page?: string } | null>(null)
   const url = gif?.url
   const [none, setNone] = useState(false)
   const [peek, setPeek] = useState(!spicy)
@@ -835,8 +839,10 @@ function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen
     if (!active || url || none) return
     let live = true
     const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
-    const load: Promise<{ url: string; credit: string }[]> =
-      source === 'wiki' || source === 'still'
+    const load: Promise<{ url: string; credit: string; page?: string }[]> =
+      source === 'unsplash'
+        ? unsplashSearch(unsplashKey, query)
+        : source === 'wiki' || source === 'still'
         ? wikiGifSearch(query, source === 'still')
         : giphySearch(giphyKey, query, spicy ? 'r' : 'g').then((us) => us.map((u) => ({ url: u, credit: 'Powered by GIPHY' })))
     void load.then((xs) => {
@@ -847,7 +853,7 @@ function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen
     return () => {
       live = false
     }
-  }, [active, url, none, giphyKey, query, spicy, source])
+  }, [active, url, none, giphyKey, unsplashKey, query, spicy, source])
   useEffect(() => {
     if (active && peek && url) onOpen()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -859,7 +865,15 @@ function SurpriseItem({ query, spicy, source = 'giphy', giphyKey, active, onOpen
       {url ? (
         <figure className={peek ? '' : 'blurred'}>
           <img src={url} alt="" />
-          <figcaption>{gif!.credit}</figcaption>
+          <figcaption>
+            {gif!.page ? (
+              <a href={gif!.page} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                {gif!.credit}
+              </a>
+            ) : (
+              gif!.credit
+            )}
+          </figcaption>
         </figure>
       ) : (
         <div className="feed-surprise-wait">…</div>

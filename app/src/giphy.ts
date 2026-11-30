@@ -67,3 +67,32 @@ export function wikiGifSearch(q: string, still = false): Promise<WikiGif[]> {
   }
   return p
 }
+
+const unsplashCache = new Map<string, Promise<WikiGif[]>>()
+const UTM = 'utm_source=study_cards&utm_medium=referral'
+
+/**
+ * Unsplash photo search (professional photographers/models; content_filter=high = no nudity).
+ * Shown live from Unsplash with "Photo by … on Unsplash", as Unsplash's API guidelines require.
+ */
+export function unsplashSearch(key: string, q: string): Promise<WikiGif[]> {
+  const ck = `${key}|${q}`
+  let p = unsplashCache.get(ck)
+  if (!p) {
+    const url = `https://api.unsplash.com/search/photos?${new URLSearchParams({ query: q, per_page: '30', content_filter: 'high', orientation: 'portrait' })}`
+    type Photo = { urls?: { regular?: string }; user?: { name?: string }; links?: { html?: string } }
+    p = fetch(url, { headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((j: { results?: Photo[] }) =>
+        (j.results ?? []).flatMap((ph) =>
+          ph.urls?.regular ? [{ url: ph.urls.regular, credit: `Photo by ${ph.user?.name ?? 'Unsplash'} on Unsplash`, page: `${ph.links?.html ?? 'https://unsplash.com'}?${UTM}` }] : [],
+        ),
+      )
+      .catch(() => {
+        unsplashCache.delete(ck)
+        return []
+      })
+    unsplashCache.set(ck, p)
+  }
+  return p
+}

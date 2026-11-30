@@ -337,10 +337,53 @@ function FeedGifs() {
       <label className="check-row">
         <input type="checkbox" checked={!!s.spicy} onChange={(e) => void saveSettings({ spicy: e.target.checked })} />
         <span>
-          🌶 Spicy surprises in Scroll <span className="muted small">(Giphy's adult R rating; blurred until you tap. Off by default. Needs the Giphy key.)</span>
+          🌶 Spicy surprises in Scroll <span className="muted small">(bikini and swimsuit GIFs and photos, adults only, no nudity; blurred until you tap. Off by default. Needs the Giphy key and/or the Unsplash key below.)</span>
         </span>
       </label>
+      <UnsplashKey />
     </section>
+  )
+}
+
+function UnsplashKey() {
+  const s = useLiveQuery(getSettings)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  if (!s) return null
+  const value = draft ?? s.unsplashKey ?? ''
+  const save = async () => {
+    await saveSettings({ unsplashKey: value.trim() })
+    setDraft(null)
+    setSaved(true)
+  }
+  return (
+    <>
+      <p className="muted small">
+        Optional: an Unsplash key adds photos to spicy surprises (professional photographers and models, Unsplash's strict
+        safe search). Get a free key at{' '}
+        <a href="https://unsplash.com/oauth/applications" target="_blank" rel="noreferrer">unsplash.com/developers</a> (New
+        Application → copy the Access Key).
+      </p>
+      <div className="row-form">
+        <input
+          type="text"
+          aria-label="Unsplash access key"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Paste your Unsplash Access Key"
+          value={value}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            setSaved(false)
+          }}
+          onBlur={() => draft !== null && void save()}
+        />
+        <button className="btn primary" onClick={() => void save()}>
+          Save
+        </button>
+      </div>
+      {saved ? <p className="small">Saved ✓</p> : s.unsplashKey && draft === null && <p className="muted small">Unsplash key saved ✓</p>}
+    </>
   )
 }
 
