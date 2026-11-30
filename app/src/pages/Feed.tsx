@@ -830,7 +830,7 @@ function SurpriseItem({ query, spicy, giphyKey, active, onOpen }: { query: strin
   useEffect(() => {
     if (!active || url || none) return
     let live = true
-    void giphySearch(giphyKey, query, spicy ? 'pg-13' : 'g').then((urls) => {
+    void giphySearch(giphyKey, query, spicy ? 'r' : 'g').then((urls) => {
       if (!live) return
       if (urls.length) setUrl(urls[Math.floor(Math.random() * urls.length)])
       else setNone(true)

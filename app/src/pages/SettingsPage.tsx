@@ -337,7 +337,7 @@ function FeedGifs() {
       <label className="check-row">
         <input type="checkbox" checked={!!s.spicy} onChange={(e) => void saveSettings({ spicy: e.target.checked })} />
         <span>
-          🌶 Spicy surprises in Scroll <span className="muted small">(suggestive GIFs, Giphy PG-13, no nudity; blurred until you tap. Off by default. Needs the Giphy key.)</span>
+          🌶 Spicy surprises in Scroll <span className="muted small">(Giphy's adult R rating; blurred until you tap. Off by default. Needs the Giphy key.)</span>
         </span>
       </label>
     </section>

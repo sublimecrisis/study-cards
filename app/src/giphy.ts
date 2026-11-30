@@ -7,7 +7,7 @@ const cache = new Map<string, Promise<string[]>>()
 
 interface GiphyResult { images?: { fixed_height?: { webp?: string; url?: string } } }
 
-export function giphySearch(key: string, q: string, rating: 'g' | 'pg-13' = 'g'): Promise<string[]> {
+export function giphySearch(key: string, q: string, rating: 'g' | 'pg-13' | 'r' = 'g'): Promise<string[]> {
   const k = `${key}|${q}|${rating}`
   let p = cache.get(k)
   if (!p) {

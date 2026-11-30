@@ -182,7 +182,7 @@ const WOW_GAME = ['chess', 'poker', 'checkmate', 'auction', 'negotiation']
 export function wowSearches(topics: Set<string>): string[] {
   return [...WOW_BASE, ...(topics.has('fitness') ? WOW_FIT : []), ...(topics.has('cyber') ? WOW_CYBER : []), ...(topics.has('body') ? WOW_BODY : []), ...(topics.has('game') ? WOW_GAME : [])]
 }
-/** Spicy (opt-in, Giphy PG-13: suggestive, never nudity). */
+/** Spicy (opt-in, Giphy's top rating R; Paul lifted the PG-13 cap 2026-11-30. Blurred until tapped). */
 export const SPICY_SEARCHES = ['sexy', 'flirty', 'flirt', 'wink', 'hot woman', 'sexy dance', 'bikini', 'fitness model', 'beach body', 'seductive', 'blow kiss', 'sexy workout']
 
 // ---- XP, levels, combo ----
