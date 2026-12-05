@@ -7,7 +7,7 @@ import { breakdown, estMinutes, getSettings, loadDayStats } from '../stats'
 import { daysUntil } from '../exam'
 import { bedtimeCards, bedtimeDoneToday, isBedtime } from '../bedtime'
 import { startOfDay } from '../srs'
-import { scopeQuery } from '../scope'
+import { FOCUS_TAG, scopeQuery } from '../scope'
 import { loadStats } from '../feedStats'
 import { DROP_SIZE, untilMidnight } from '../feed'
 import type { Card } from '../types'
@@ -28,7 +28,7 @@ export default function Home() {
       ...c,
       sets: sets.filter((s) => s.courseId === c.id).length,
       b: breakdown(byCourse.get(c.id) ?? []),
-      examSet: (byCourse.get(c.id) ?? []).some((x) => x.tags.includes('essentials')),
+      examSet: (byCourse.get(c.id) ?? []).some((x) => x.tags.includes('essentials') || x.tags.includes(FOCUS_TAG)),
     }))
     const active = rows.filter((c) => !c.archived)
     const [settings, day, feed] = await Promise.all([getSettings(), loadDayStats(), loadStats()])

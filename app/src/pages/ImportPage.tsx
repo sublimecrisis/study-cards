@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { addCourse, addSet, db } from '../db'
 import { parseCsv, parsePasted, planImport, runImport, type ImportResult, type ParsedRow, type PlannedSet } from '../importers'
 import { RichText } from '../rich'
-import { exportForHermes, importPack, parsePack, type PackResult } from '../picturePack'
+import { exportForHermes, importPack, packResetTags, parsePack, type PackResult } from '../picturePack'
 import { download } from '../util'
 
 const TERM_SEPS = [
@@ -297,8 +297,9 @@ function PicturePacks() {
     setError('')
     setRes(null)
     try {
-      const items = parsePack(await f.text())
-      setRes(await importPack(items, (d, t) => setBusy(`Adding pictures… ${d} / ${t}`)))
+      const text = await f.text()
+      const items = parsePack(text)
+      setRes(await importPack(items, (d, t) => setBusy(`Importing pack… ${d} / ${t}`), packResetTags(text)))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -328,6 +329,7 @@ function PicturePacks() {
       {res && (
         <p>
           ✓ Added <b>{res.pictures}</b> pictures{res.replaced > 0 && <> ({res.replaced} replaced a flagged one)</>}{res.removed > 0 && <>, removed <b>{res.removed}</b> that didn't fit,</>} and <b>{res.captions}</b> captions.
+          {res.tagged > 0 && <> Tagged <b>{res.tagged}</b> cards for your focus set.</>}
           {res.skipped > 0 && <> {res.skipped} cards kept their own picture.</>}
           {res.failed > 0 && <> {res.failed} pictures couldn't be downloaded (try importing again later).</>}
           {res.missing > 0 && <> {res.missing} cards no longer exist.</>}

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { updateCourse } from './db'
 import { daysUntil, examBoost, newPerDayNeeded, readiness } from './exam'
-import { inExamSet, scopeQuery } from './scope'
+import { examSetOf, scopeQuery } from './scope'
 import { isDue } from './srs'
 import { saveSettings, type Settings } from './stats'
 import type { Card, CardSet, Course } from './types'
@@ -31,7 +31,7 @@ export default function ExamPanel({ course, sets, cards, settings }: { course: C
     )
 
   const days = daysUntil(exam)
-  const ess = studyable.filter(inExamSet) // Essentials + Exam Prep
+  const ess = examSetOf(studyable) // the retest focus set if tagged, else Essentials + Exam Prep
   const focus = ess.length ? ess : studyable
   const r = readiness(focus, exam)
   const dueNow = studyable.filter((c) => isDue(c)).length

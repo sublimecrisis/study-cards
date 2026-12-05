@@ -1,4 +1,4 @@
-import { inExamSet } from '../scope'
+import { examSetOf, FOCUS_TAG, hasFocus } from '../scope'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -26,10 +26,11 @@ export default function CoursePage() {
     const filters: { f: Scope['filter']; label: string }[] = [{ f: 'all', label: `All ${cards.length}` }]
     const starred = cards.filter((c) => c.starred).length
     const check = cards.filter((c) => c.needsCheck).length
-    const examSet = cards.filter(inExamSet).length
-    if (cards.some((c) => c.tags.includes('essentials'))) filters.push({ f: 'exam', label: `🎯 Exam set ${examSet}` })
+    const examSet = examSetOf(cards).length
+    const focus = hasFocus(cards)
+    if (focus || cards.some((c) => c.tags.includes('essentials'))) filters.push({ f: 'exam', label: `🎯 ${focus ? 'Retest focus' : 'Exam set'} ${examSet}` })
     if (starred) filters.push({ f: 'starred', label: `★ Starred ${starred}` })
-    for (const [t, n] of [...tagN].filter(([, n]) => n >= cards.length * 0.2 && n < cards.length).sort((a, b) => b[1] - a[1]).slice(0, 3))
+    for (const [t, n] of [...tagN].filter(([t, n]) => t !== FOCUS_TAG && n >= cards.length * 0.2 && n < cards.length).sort((a, b) => b[1] - a[1]).slice(0, 3))
       filters.push({ f: `tag:${t}`, label: `${t[0].toUpperCase()}${t.slice(1)} ${n}` })
     if (check) filters.push({ f: 'check', label: `⚠ Needs check ${check}` })
     const weak = weakest(cards, await db.reviews.where('at').above(Date.now() - 60 * 86_400_000).toArray(), 40).length

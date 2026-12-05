@@ -48,7 +48,7 @@ export async function loadScope(s: Scope): Promise<Loaded> {
   if (s.filter === 'starred') cards = cards.filter((c) => c.starred)
   else if (s.filter === 'check') cards = cards.filter((c) => c.needsCheck)
   else if (s.filter.startsWith('tag:')) cards = cards.filter((c) => c.tags.includes(s.filter.slice(4)))
-  else if (s.filter === 'exam') cards = cards.filter(inExamSet)
+  else if (s.filter === 'exam') cards = examSetOf(cards)
   else if (s.filter === 'tonight') cards = bedtimeCards(cards, await db.reviews.where('at').above(startOfDay(Date.now())).toArray())
   else if (s.filter === 'mixed') {
     const partners = partnerMap(await loadPairs())
@@ -104,3 +104,12 @@ export async function loadCoursePools(): Promise<(card: Card) => Card[]> {
  * NASM's exam domains). Everything needed to pass, without the full-chapter extras.
  */
 export const inExamSet = (c: Pick<Card, 'tags'>) => c.tags.includes('essentials') || c.tags.includes('exam prep')
+
+/** Tag for a tighter, hand-picked exam set (e.g. a retest). When a course has any, it IS the exam set. */
+export const FOCUS_TAG = 'retest'
+export const hasFocus = (cards: Pick<Card, 'tags'>[]) => cards.some((c) => c.tags.includes(FOCUS_TAG))
+
+/** The course's exam set: the focus set if one exists, else Essentials + Exam Prep. */
+export function examSetOf<T extends Pick<Card, 'tags'>>(cards: T[]): T[] {
+  return hasFocus(cards) ? cards.filter((c) => c.tags.includes(FOCUS_TAG)) : cards.filter(inExamSet)
+}

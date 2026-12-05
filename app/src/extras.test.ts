@@ -76,6 +76,7 @@ describe('facts', () => {
   it('picks topics from course names and prefers unseen facts', () => {
     expect([...topicsFor(['NASM CPT7'])]).toEqual(expect.arrayContaining(['fitness', 'nutrition', 'general']))
     expect(topicsFor(['CompTIA CySA+']).has('cyber')).toBe(true)
+    expect(topicsFor(['Post-Quantum Cryptography']).has('cyber')).toBe(true)
     expect(topicsFor(['CompTIA CySA+']).has('fitness')).toBe(false)
     const t = topicsFor(['Game Theory'])
     const seen = FACTS.filter((f) => t.has(f.topic)).slice(1).map((f) => f.id)

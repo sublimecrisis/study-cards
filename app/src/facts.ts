@@ -87,6 +87,18 @@ export const FACTS: Fact[] = [
     'False positive = an alert with no real attack. False negative = a real attack with no alert (the dangerous one).',
     'SOAR tools run playbooks automatically, like blocking an IP or isolating a host the moment an alert fires.',
     'Least privilege: give each account only the access it needs, so a stolen login can do less damage.',
+    // post-quantum cryptography
+    'SIKE, a post-quantum finalist, was broken in 2022 in about an hour on one laptop core. No quantum computer needed.',
+    'Your browser probably already uses post-quantum crypto: Chrome and Firefox default to X25519MLKEM768 for TLS.',
+    'Shor\'s algorithm (1994) can break RSA and elliptic curves, but only on a quantum computer far bigger than any built so far.',
+    'Grover\'s algorithm only halves symmetric key strength, so AES-256 stays safe in a quantum world.',
+    '"Harvest now, decrypt later": traffic recorded today could be decrypted once a big enough quantum computer exists.',
+    'Classic McEliece, from 1978, is the oldest public-key scheme still unbroken, but its public keys can top a megabyte.',
+    'An ML-DSA signature is about 50 times larger than an ECDSA one: around 3.3 KB versus about 70 bytes.',
+    'Kyber is named after the crystals in Star Wars lightsabers, Dilithium after Star Trek\'s warp-drive crystals.',
+    'Signal added post-quantum key agreement (PQXDH) in 2023, and iMessage followed with PQ3 in 2024.',
+    'NIST plans to disallow RSA and elliptic-curve crypto after 2035.',
+    'Lamport one-time signatures, from 1979, are built from nothing but a hash function, and still underpin modern hash-based signatures.',
   ]),
   ...F('body', [
     'Paul Ekman\'s seven universal expressions: happiness, sadness, fear, anger, surprise, disgust and contempt.',
@@ -183,7 +195,7 @@ export function topicsFor(courseNames: string[]): Set<FactTopic> {
   const t = new Set<FactTopic>(['study', 'general'])
   for (const n of courseNames.map((s) => s.toLowerCase())) {
     if (/nasm|cpt|fitness|trainer|anatomy|kinesi|exercise/.test(n)) ['fitness', 'nutrition'].forEach((x) => t.add(x as FactTopic))
-    if (/cysa|security|comptia|cyber|network/.test(n)) t.add('cyber')
+    if (/cysa|security|comptia|cyber|network|crypt|quantum/.test(n)) t.add('cyber')
     if (/body|micro|expression|language/.test(n)) t.add('body')
     if (/game theory|strategy/.test(n)) t.add('game')
   }

@@ -23,6 +23,8 @@ export interface PackItem {
    * Only if the card still shows the picture from `source`, so a newer or own picture is never touched.
    */
   remove?: boolean
+  /** Tags to add to the card (e.g. "retest" marks a focused exam set). */
+  tags?: string[]
 }
 
 const DATA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
@@ -66,6 +68,16 @@ export async function exportForHermes(): Promise<string> {
     })
   })
   return JSON.stringify({ kind: 'study-cards-export', version: 1, cards }, null, 1)
+}
+
+/** Pack tags must be short plain words; essentials / exam prep are the app's own and never reset. */
+const okTag = (t: unknown): t is string => typeof t === 'string' && /^[a-z0-9][a-z0-9 -]{0,29}$/.test(t)
+const PROTECTED = ['essentials', 'exam prep']
+
+/** v2 pack option: tags to take off every card first, so a re-made focus set replaces the old one. */
+export function packResetTags(text: string): string[] {
+  const r = JSON.parse(text)?.reset_tags
+  return Array.isArray(r) ? r.filter(okTag).filter((t) => !PROTECTED.includes(t)) : []
 }
 
 export function parsePack(text: string): PackItem[] {
@@ -117,15 +129,23 @@ async function keepOrShrink(blob: Blob): Promise<Blob> {
   return shrinkImage(new File([blob], 'pic', { type: blob.type }), 800)
 }
 
-export interface PackResult { captions: number; pictures: number; replaced: number; removed: number; skipped: number; failed: number; missing: number }
+export interface PackResult { captions: number; pictures: number; replaced: number; removed: number; tagged: number; skipped: number; failed: number; missing: number }
 
 /**
  * Apply a pack: save captions, and download + attach pictures to cards that have none
  * (a card's own picture is never replaced). Images go to the answer side.
  */
-export async function importPack(items: PackItem[], onProgress?: (done: number, total: number) => void): Promise<PackResult> {
-  const r: PackResult = { captions: 0, pictures: 0, replaced: 0, removed: 0, skipped: 0, failed: 0, missing: 0 }
+export async function importPack(
+  items: PackItem[],
+  onProgress?: (done: number, total: number) => void,
+  resetTags: string[] = [],
+): Promise<PackResult> {
+  const r: PackResult = { captions: 0, pictures: 0, replaced: 0, removed: 0, tagged: 0, skipped: 0, failed: 0, missing: 0 }
   let n = 0
+  if (resetTags.length) {
+    const had = (await db.cards.toArray()).filter((c) => !c.deleted && c.tags.some((t) => resetTags.includes(t)))
+    for (const c of had) await updateCard(c.id, { tags: c.tags.filter((t) => !resetTags.includes(t)) })
+  }
   const find = matcher(await db.cards.toArray())
   const fetched = new Map<string, string>() // image url -> stored image id (twins share one download)
   for (const it of items) {
@@ -140,6 +160,12 @@ export async function importPack(items: PackItem[], onProgress?: (done: number, 
       if (caption && caption !== card.feedCaption) {
         await updateCard(card.id, { feedCaption: caption })
         r.captions++
+      }
+      const add = (it.tags ?? []).filter(okTag).filter((t) => !card.tags.includes(t))
+      if (add.length) {
+        card.tags = [...card.tags, ...add]
+        await updateCard(card.id, { tags: card.tags })
+        r.tagged++
       }
       if (it.remove) {
         if (shouldRemove(card, it)) {

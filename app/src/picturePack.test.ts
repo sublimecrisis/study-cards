@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { allowedImageUrl, decodeImageData, keepAsIs, matcher, MAX_EMBED_BYTES, packPicture, parsePack, safeSource, shouldRemove } from './picturePack'
+import { allowedImageUrl, decodeImageData, keepAsIs, matcher, MAX_EMBED_BYTES, packPicture, parsePack, safeSource, shouldRemove, packResetTags } from './picturePack'
+import { examSetOf } from './scope'
 import type { Card } from './types'
 
 const card = (id: string, term: string, definition: string, extra: Partial<Card> = {}): Card => ({
@@ -89,5 +90,17 @@ describe('removing a wrong pack picture', () => {
   it('never removes your own picture', () => {
     expect(shouldRemove({ defImage: 'i', termImage: null, imageCredit: null }, { source: credit.source })).toBe(false)
     expect(shouldRemove({ defImage: 'i', termImage: null, imageCredit: credit }, {})).toBe(false)
+  })
+})
+
+describe('focus tags', () => {
+  it('reads reset_tags but never resets the app\'s own tags', () => {
+    expect(packResetTags(JSON.stringify({ kind: 'study-cards-picture-pack', items: [], reset_tags: ['retest', 'essentials', 'exam prep', 'BAD TAG', 7] }))).toEqual(['retest'])
+    expect(packResetTags(JSON.stringify({ kind: 'study-cards-picture-pack', items: [] }))).toEqual([])
+  })
+  it('uses the retest set as the exam set when a course has one', () => {
+    const ess = { tags: ['essentials'] }, prep = { tags: ['exam prep'] }, full = { tags: [] as string[] }, focus = { tags: ['essentials', 'retest'] }
+    expect(examSetOf([ess, prep, full])).toEqual([ess, prep])
+    expect(examSetOf([ess, prep, full, focus])).toEqual([focus])
   })
 })
