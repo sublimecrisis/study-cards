@@ -105,11 +105,14 @@ export async function loadCoursePools(): Promise<(card: Card) => Card[]> {
  */
 export const inExamSet = (c: Pick<Card, 'tags'>) => c.tags.includes('essentials') || c.tags.includes('exam prep')
 
-/** Tag for a tighter, hand-picked exam set (e.g. a retest). When a course has any, it IS the exam set. */
-export const FOCUS_TAG = 'retest'
-export const hasFocus = (cards: Pick<Card, 'tags'>[]) => cards.some((c) => c.tags.includes(FOCUS_TAG))
+/** Tags for a tighter, hand-picked exam set ("retest" after a failed attempt, "focus" otherwise). When a course has any, it IS the exam set. */
+export const FOCUS_TAGS = ['retest', 'focus']
+const isFocus = (c: Pick<Card, 'tags'>) => c.tags.some((t) => FOCUS_TAGS.includes(t))
+export const hasFocus = (cards: Pick<Card, 'tags'>[]) => cards.some(isFocus)
+/** Button label for a course's focus set. */
+export const focusLabel = (cards: Pick<Card, 'tags'>[]) => (cards.some((c) => c.tags.includes('retest')) ? 'Retest focus' : 'Focus set')
 
 /** The course's exam set: the focus set if one exists, else Essentials + Exam Prep. */
 export function examSetOf<T extends Pick<Card, 'tags'>>(cards: T[]): T[] {
-  return hasFocus(cards) ? cards.filter((c) => c.tags.includes(FOCUS_TAG)) : cards.filter(inExamSet)
+  return hasFocus(cards) ? cards.filter(isFocus) : cards.filter(inExamSet)
 }

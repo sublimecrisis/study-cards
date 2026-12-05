@@ -102,5 +102,7 @@ describe('focus tags', () => {
     const ess = { tags: ['essentials'] }, prep = { tags: ['exam prep'] }, full = { tags: [] as string[] }, focus = { tags: ['essentials', 'retest'] }
     expect(examSetOf([ess, prep, full])).toEqual([ess, prep])
     expect(examSetOf([ess, prep, full, focus])).toEqual([focus])
+    const cysa = { tags: ['focus'] }
+    expect(examSetOf([full, cysa])).toEqual([cysa])
   })
 })
